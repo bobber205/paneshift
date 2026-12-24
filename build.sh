@@ -23,6 +23,10 @@ if [ -f "$PWD/docs/assets/icon.png" ]; then
   rm -rf "$(dirname "$ICONSET")"
 fi
 
+if [ -f "$PWD/Resources/PaneShift Move.shortcut" ]; then
+  cp "$PWD/Resources/PaneShift Move.shortcut" "$APP/Contents/Resources/PaneShift Move.shortcut"
+fi
+
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -38,15 +42,17 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>PaneShift runs its bundled helper Shortcut via Shortcuts Events to move and snap windows inside the macOS App Sandbox.</string>
 </dict></plist>
 PLIST
 
+ENTITLEMENTS="$PWD/PaneShift.entitlements"
 if security find-identity -p codesigning | grep -q "$IDENTITY"; then
-  codesign --force --sign "$IDENTITY" "$APP"
+  codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"
 else
-  echo "No '$IDENTITY' identity; signing ad hoc. Accessibility access will reset on each rebuild."
-  echo "Run scripts/make-signing-cert.sh once to fix that."
-  codesign --force --sign - "$APP"
+  echo "No '$IDENTITY' identity; signing ad hoc with App Sandbox entitlements."
+  echo "Run scripts/make-signing-cert.sh once so Automation permissions persist across rebuilds."
+  codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
 fi
 echo "Built: $APP"
 
