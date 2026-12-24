@@ -4,12 +4,12 @@ type: task
 title: Spike and Build Mac App Store Sandboxed WindowMover Backend (Shortcuts Bridge)
 feature: release-and-distribution
 parent:
-status: in-progress
+status: done
 model: Gemini 4 Neon (Low)
 touches: [Sources/PaneShift/WindowMover.swift, Sources/PaneShift/SandboxBridge/, Sources/WindowGeometry/]
 owner: Gemini 4 Neon
 branch: ticket/PS-007-mas-sandboxed-window-mover
-pr:
+pr: "https://github.com/bobber205/paneshift/pull/1"
 blocked_on:
 created: 2026-12-23
 updated: 2026-12-23
@@ -49,3 +49,4 @@ PaneShift will ship **exclusively on the Mac App Store** ($1.99–$2.99 once, ze
 ## Log
 - 2026-12-23 (Gemini 4 Neon) Created.
 - 2026-12-23 (Gemini 4 Neon) Claimed on ticket/PS-007-mas-sandboxed-window-mover.
+- 2026-12-23 (Gemini 4 Neon) Built and benchmarked 100% MAS-sandboxed ShortcutsBridge (~183-204ms warm across 2 displays, 0 temporary exceptions, 17/17 tests)
