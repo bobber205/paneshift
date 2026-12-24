@@ -56,14 +56,32 @@ final class ShortcutsBridge: WindowMovingBackend {
     private var compiledRunScript: NSAppleScript?
     private var compiledExistsScript: NSAppleScript?
 
+    init() {
+        // Pre-compile AppleScript handlers off the main thread so the first hotkey press skips compile latency.
+        queue.async { [weak self] in
+            _ = self?.loadRunScript()
+            _ = self?.loadExistsScript()
+        }
+    }
+
     func status(promptIfNeeded: Bool) -> BridgeStatus {
         ensureShortcutsEventsRunning()
 
-        let perm = determineAutomationPermission(askUserIfNeeded: promptIfNeeded)
+        let perm = determineAutomationPermission(askUserIfNeeded: false)
         switch perm {
         case noErr:
             break
         case OSStatus(errAEEventWouldRequireUserConsent):
+            if promptIfNeeded {
+                // Sending a scoped `com.apple.shortcuts.run` event reliably triggers macOS's
+                // Automation consent sheet (unlike wildcard AEDeterminePermissionToAutomateTarget).
+                let exists = shortcutExists()
+                let updatedPerm = determineAutomationPermission(askUserIfNeeded: false)
+                if updatedPerm == noErr {
+                    return exists ? .ready : .needsShortcutInstall
+                }
+                return .needsAutomationPermission(denied: updatedPerm == OSStatus(errAEEventNotPermitted))
+            }
             return .needsAutomationPermission(denied: false)
         case OSStatus(errAEEventNotPermitted):
             return .needsAutomationPermission(denied: true)
