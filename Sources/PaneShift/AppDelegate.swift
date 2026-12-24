@@ -6,9 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotKeys = HotKeys()
     private let mover = WindowMover()
     private var statusItem: NSStatusItem?
-    private let accessibilityItem = NSMenuItem(title: "", action: #selector(openAccessibilitySettings), keyEquivalent: "")
+    private let setupItem = NSMenuItem(title: "", action: #selector(handleSetupAction), keyEquivalent: "")
+    private let installShortcutItem = NSMenuItem(title: "Install Helper Shortcut…", action: #selector(installHelperShortcut), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
     private var failedHotKeys: [String] = []
+    private var latestBridgeStatus: BridgeStatus = .needsAutomationPermission(denied: false)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let move = cmdKey | optionKey
@@ -26,10 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         installStatusItem()
-
-        if !AccessibilityAccess.isGranted {
-            AccessibilityAccess.prompt()
-        }
+        latestBridgeStatus = mover.bridgeStatus
     }
 
     private func installStatusItem() {
@@ -48,8 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(disabled("Could not register \(failedHotKeys.joined(separator: ", "))"))
         }
         menu.addItem(.separator())
-        accessibilityItem.target = self
-        menu.addItem(accessibilityItem)
+        setupItem.target = self
+        menu.addItem(setupItem)
+        installShortcutItem.target = self
+        menu.addItem(installShortcutItem)
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(.separator())
@@ -59,9 +60,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let granted = AccessibilityAccess.isGranted
-        accessibilityItem.title = granted ? "Accessibility Access Granted" : "Grant Accessibility Access…"
-        accessibilityItem.isEnabled = !granted
+        let status = mover.bridgeStatus
+        latestBridgeStatus = status
+        switch status {
+        case .ready:
+            setupItem.title = "Shortcuts Bridge Ready"
+            setupItem.isEnabled = false
+            installShortcutItem.isHidden = true
+        case .needsAutomationPermission(let denied):
+            setupItem.title = denied ? "Open Automation Settings…" : "Allow Shortcuts Automation…"
+            setupItem.isEnabled = true
+            installShortcutItem.isHidden = false
+        case .needsShortcutInstall:
+            setupItem.title = "Shortcuts Automation Granted"
+            setupItem.isEnabled = false
+            installShortcutItem.isHidden = false
+        case .unavailable(let reason):
+            setupItem.title = "Setup Unavailable: \(reason)"
+            setupItem.isEnabled = false
+            installShortcutItem.isHidden = false
+        }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
@@ -71,11 +89,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    @objc private func openAccessibilitySettings() {
-        AccessibilityAccess.prompt()
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
+    @objc private func handleSetupAction() {
+        switch latestBridgeStatus {
+        case .needsAutomationPermission(let denied):
+            if denied {
+                mover.openAutomationSettings()
+            } else {
+                DispatchQueue.global(qos: .userInitiated).async { [mover] in
+                    let updated = mover.requestAutomationPermission()
+                    if case .needsShortcutInstall = updated {
+                        DispatchQueue.main.async {
+                            _ = mover.installHelperShortcut()
+                        }
+                    }
+                }
+            }
+        case .needsShortcutInstall:
+            _ = mover.installHelperShortcut()
+        case .ready, .unavailable:
+            break
         }
+    }
+
+    @objc private func installHelperShortcut() {
+        _ = mover.installHelperShortcut()
     }
 
     @objc private func toggleLaunchAtLogin() {
