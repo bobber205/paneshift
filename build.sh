@@ -27,7 +27,10 @@ if [ -f "$PWD/Resources/PaneShift Move.shortcut" ]; then
   cp "$PWD/Resources/PaneShift Move.shortcut" "$APP/Contents/Resources/PaneShift Move.shortcut"
 fi
 
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+GIT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "dev")
+BUILD_DATE=$(date "+%Y-%m-%d %H:%M %Z")
+
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -39,6 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
+<key>PaneShiftGitSHA</key><string>${GIT_SHA}</string>
+<key>PaneShiftBuildDate</key><string>${BUILD_DATE}</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
@@ -54,11 +59,19 @@ else
   echo "Run scripts/make-signing-cert.sh once so Automation permissions persist across rebuilds."
   codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
 fi
-echo "Built: $APP"
+echo "Built: $APP ($GIT_SHA · $BUILD_DATE)"
 
 if [[ "${1:-}" == "install" ]]; then
+  shift
+  pkill -x WindowsLikeWindows || true
   pkill -x PaneShift || true
+  rm -rf "/Applications/Windows Like Windows.app"
+  rm -rf "/Applications/$NAME.app"
   ditto "$APP" "/Applications/$NAME.app"
-  open "/Applications/$NAME.app"
+  if [[ "$#" -gt 0 ]]; then
+    open "/Applications/$NAME.app" --args "$@"
+  else
+    open "/Applications/$NAME.app"
+  fi
   echo "Installed and launched: /Applications/$NAME.app"
 fi

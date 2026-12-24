@@ -2,6 +2,30 @@ import AppKit
 import SwiftUI
 import WindowGeometry
 
+enum BuildInfo {
+    static var version: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
+    }
+
+    static var build: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
+    }
+
+    static var gitSHA: String {
+        (Bundle.main.object(forInfoDictionaryKey: "PaneShiftGitSHA") as? String) ?? "dev"
+    }
+
+    static var buildDate: String {
+        (Bundle.main.object(forInfoDictionaryKey: "PaneShiftBuildDate") as? String) ?? ""
+    }
+
+    static var displayString: String {
+        buildDate.isEmpty
+            ? "v\(version) (\(build)) · \(gitSHA)"
+            : "v\(version) (\(build)) · \(gitSHA) · \(buildDate)"
+    }
+}
+
 enum PreferencesTab: String, CaseIterable, Identifiable {
     case shortcuts
     case behavior
@@ -494,6 +518,7 @@ private struct BehaviorTabView: View {
 
 private struct GeneralTabView: View {
     @ObservedObject var store: PreferencesStore
+    @State private var copiedBuildInfo = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -503,14 +528,27 @@ private struct GeneralTabView: View {
                         .resizable()
                         .interpolation(.high)
                         .frame(width: 48, height: 48)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("PaneShift")
                             .font(.system(size: 15, weight: .semibold))
-                        Text("Version \(appVersion) (\(appBuild)) · Native macOS Window Mover")
+                        Text("Native macOS Multi-Monitor Window Mover")
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
+                        Text(BuildInfo.displayString)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.secondary)
+                            .textSelection(.enabled)
                     }
                     Spacer()
+                    Button(copiedBuildInfo ? "Copied" : "Copy Build Info") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(BuildInfo.displayString, forType: .string)
+                        copiedBuildInfo = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            copiedBuildInfo = false
+                        }
+                    }
+                    .controlSize(.small)
                 }
                 .padding(14)
             }
@@ -605,14 +643,6 @@ private struct GeneralTabView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
-    }
-
-    private var appVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
-    }
-
-    private var appBuild: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
     }
 
     private var bridgeDescription: String {
