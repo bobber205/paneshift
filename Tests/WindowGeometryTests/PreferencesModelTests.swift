@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import WindowGeometry
+
+@Test func defaultSettingsContainAllFivePaneActions() {
+    let defaults = PaneShiftSettings.defaults
+    #expect(defaults.windowGap == 0)
+    #expect(defaults.widthCycle == .halfThirdTwoThirds)
+    #expect(defaults.crossingMode == .moveScreenFirst)
+    #expect(defaults.preserveSnapAcrossDisplays)
+    #expect(defaults.applyGapToMaximize)
+    #expect(defaults.maximizeRestoresPreviousFrame)
+    #expect(defaults.playBeepOnUnavailableMove)
+    #expect(defaults.showMenuBarIcon)
+
+    #expect(defaults.combo(for: .moveLeft).tokens == ["⌥", "⌘", "←"])
+    #expect(defaults.combo(for: .moveRight).tokens == ["⌥", "⌘", "→"])
+    #expect(defaults.combo(for: .maximize).tokens == ["⌥", "⌘", "F"])
+    #expect(defaults.combo(for: .moveLeftMaximize).tokens == ["⌃", "⌥", "⌘", "←"])
+    #expect(defaults.combo(for: .moveRightMaximize).tokens == ["⌃", "⌥", "⌘", "→"])
+}
+
+@Test func settingsRoundTripThroughUserDefaults() throws {
+    let suiteName = "local.alexwait.PaneShift.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    var settings = PaneShiftSettings.defaults
+    settings.windowGap = 8
+    settings.widthCycle = .halfQuarterThreeQuarters
+    settings.crossingMode = .snapEdgeFirst
+    settings.preserveSnapAcrossDisplays = false
+    settings.playBeepOnUnavailableMove = false
+    settings.shortcuts[.maximize] = KeyCombo(keyCode: KeyCombo.keyUpArrow, modifiers: KeyCombo.cmdMask | KeyCombo.optionMask)
+
+    settings.save(to: defaults)
+    let loaded = PaneShiftSettings.load(from: defaults)
+    #expect(loaded == settings)
+    #expect(loaded.combo(for: .maximize).compactLabel == "⌥⌘↑")
+}
+
+@Test func windowGapIsClampedToSupportedRange() {
+    let tooHigh = PaneShiftSettings(
+        shortcuts: PaneShiftSettings.defaults.shortcuts,
+        windowGap: 99,
+        widthCycle: .halfThirdTwoThirds,
+        crossingMode: .moveScreenFirst,
+        preserveSnapAcrossDisplays: true,
+        applyGapToMaximize: true,
+        maximizeRestoresPreviousFrame: true,
+        playBeepOnUnavailableMove: true,
+        showMenuBarIcon: true
+    )
+    let tooLow = PaneShiftSettings(
+        shortcuts: PaneShiftSettings.defaults.shortcuts,
+        windowGap: -4,
+        widthCycle: .halfThirdTwoThirds,
+        crossingMode: .moveScreenFirst,
+        preserveSnapAcrossDisplays: true,
+        applyGapToMaximize: true,
+        maximizeRestoresPreviousFrame: true,
+        playBeepOnUnavailableMove: true,
+        showMenuBarIcon: true
+    )
+    #expect(tooHigh.windowGap == PaneShiftSettings.maxWindowGap)
+    #expect(tooLow.windowGap == PaneShiftSettings.minWindowGap)
+}

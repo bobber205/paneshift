@@ -1,10 +1,15 @@
 import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
+import WindowGeometry
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotKeys = HotKeys()
     private let mover = WindowMover()
+    private lazy var preferencesStore = PreferencesStore(mover: mover)
+    private lazy var preferencesWindowController = PreferencesWindowController(store: preferencesStore)
+
     private var statusItem: NSStatusItem?
     private let setupItem = NSMenuItem(title: "", action: #selector(handleSetupAction), keyEquivalent: "")
     private let installShortcutItem = NSMenuItem(title: "Install Helper Shortcut…", action: #selector(installHelperShortcut), keyEquivalent: "")
@@ -13,22 +18,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var latestBridgeStatus: BridgeStatus = .needsAutomationPermission(denied: false)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let move = cmdKey | optionKey
-        let maximize = cmdKey | optionKey | controlKey
-        let bindings: [(String, Int, Int, () -> Void)] = [
-            ("⌥⌘←", kVK_LeftArrow, move, { [mover] in mover.move(.left) }),
-            ("⌥⌘→", kVK_RightArrow, move, { [mover] in mover.move(.right) }),
-            ("⌃⌥⌘←", kVK_LeftArrow, maximize, { [mover] in mover.maximize(.left) }),
-            ("⌃⌥⌘→", kVK_RightArrow, maximize, { [mover] in mover.maximize(.right) }),
-            ("⌥⌘F", kVK_ANSI_F, move, { [mover] in mover.maximize() }),
-        ]
-        for (label, keyCode, modifiers, handler) in bindings
-        where !hotKeys.register(keyCode: keyCode, modifiers: modifiers, handler: handler) {
-            failedHotKeys.append(label)
+        let settings = preferencesStore.settings
+        for action in PaneAction.allCases {
+            let combo = settings.combo(for: action)
+            let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers) { [mover] in
+                switch action {
+                case .moveLeft: mover.move(.left)
+                case .moveRight: mover.move(.right)
+                case .maximize: mover.maximize()
+                case .moveLeftMaximize: mover.maximize(.left)
+                case .moveRightMaximize: mover.maximize(.right)
+                }
+            }
+            if !ok {
+                failedHotKeys.append(combo.compactLabel)
+            }
+        }
+
+        preferencesStore.onSettingsChanged = { [weak self] updated in
+            self?.applyMenuBarVisibility(updated.showMenuBarIcon)
         }
 
         installStatusItem()
+        applyMenuBarVisibility(settings.showMenuBarIcon)
         latestBridgeStatus = mover.bridgeStatus
+
+        if CommandLine.arguments.contains("--open-preferences") {
+            openPreferences()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openPreferences()
+        return true
     }
 
     private func installStatusItem() {
@@ -38,11 +60,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
-        menu.addItem(disabled("⌥⌘←   Move left, then ½ → ⅓ → ⅔"))
-        menu.addItem(disabled("⌥⌘→   Move right, then ½ → ⅓ → ⅔"))
-        menu.addItem(disabled("⌥⌘F   Maximize"))
-        menu.addItem(disabled("⌃⌥⌘←   Maximize on the left screen"))
-        menu.addItem(disabled("⌃⌥⌘→   Maximize on the right screen"))
+
+        let prefsItem = NSMenuItem(title: "Preferences…", action: #selector(openPreferences), keyEquivalent: ",")
+        prefsItem.target = self
+        menu.addItem(prefsItem)
+        menu.addItem(.separator())
+
+        let settings = preferencesStore.settings
+        for action in PaneAction.allCases {
+            let combo = settings.combo(for: action)
+            menu.addItem(disabled("\(combo.compactLabel)   \(action.menuDescription)"))
+        }
         if !failedHotKeys.isEmpty {
             menu.addItem(disabled("Could not register \(failedHotKeys.joined(separator: ", "))"))
         }
@@ -59,9 +87,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
     }
 
+    private func applyMenuBarVisibility(_ visible: Bool) {
+        statusItem?.isVisible = visible
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         let status = mover.bridgeStatus
         latestBridgeStatus = status
+        preferencesStore.bridgeStatus = status
         switch status {
         case .ready:
             setupItem.title = "Shortcuts Bridge Ready"
@@ -80,7 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             setupItem.isEnabled = false
             installShortcutItem.isHidden = false
         }
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        let loginEnabled = SMAppService.mainApp.status == .enabled
+        loginItem.state = loginEnabled ? .on : .off
+        preferencesStore.launchAtLogin = loginEnabled
     }
 
     private func disabled(_ title: String) -> NSMenuItem {
@@ -89,43 +124,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
+    @objc func openPreferences() {
+        preferencesWindowController.showAndActivate()
+    }
+
     @objc private func handleSetupAction() {
-        switch latestBridgeStatus {
-        case .needsAutomationPermission(let denied):
-            if denied {
-                mover.openAutomationSettings()
-            } else {
-                DispatchQueue.global(qos: .userInitiated).async { [mover] in
-                    let updated = mover.requestAutomationPermission()
-                    if case .needsShortcutInstall = updated {
-                        DispatchQueue.main.async {
-                            _ = mover.installHelperShortcut()
-                        }
-                    }
-                }
-            }
-        case .needsShortcutInstall:
-            _ = mover.installHelperShortcut()
-        case .ready, .unavailable:
-            break
-        }
+        preferencesStore.performPrimaryBridgeAction()
     }
 
     @objc private func installHelperShortcut() {
-        _ = mover.installHelperShortcut()
+        preferencesStore.installHelperShortcut()
     }
 
     @objc private func toggleLaunchAtLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
-        } catch {
+        preferencesStore.setLaunchAtLogin(SMAppService.mainApp.status != .enabled)
+        if let message = preferencesStore.launchAtLoginError {
             let alert = NSAlert()
             alert.messageText = "Could not change Launch at Login"
-            alert.informativeText = error.localizedDescription
+            alert.informativeText = message
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
         }

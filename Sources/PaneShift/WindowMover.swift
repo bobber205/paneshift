@@ -5,7 +5,7 @@ import WindowGeometry
 
 private let log = Logger(subsystem: "local.alexwait.PaneShift", category: "move")
 
-final class WindowMover {
+final class WindowMover: @unchecked Sendable {
     private let backend: WindowMovingBackend
     private let workQueue = DispatchQueue(label: "local.alexwait.PaneShift.window-mover", qos: .userInteractive)
     private var lastMove: (pid: pid_t, frame: CGRect, snap: Snap)?
