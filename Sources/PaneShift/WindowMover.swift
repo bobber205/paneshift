@@ -3,7 +3,7 @@ import ApplicationServices
 import os
 import WindowGeometry
 
-private let log = Logger(subsystem: "local.alexwait.WindowsLikeWindows", category: "move")
+private let log = Logger(subsystem: "local.alexwait.PaneShift", category: "move")
 
 enum AccessibilityAccess {
     static var isGranted: Bool { AXIsProcessTrusted() }

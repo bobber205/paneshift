@@ -3,7 +3,7 @@
 # keep the same signature and macOS keeps the Accessibility grant.
 # Uses the system LibreSSL: its PKCS#12 output is what `security import` reads.
 set -euo pipefail
-NAME="Windows Like Windows Local Signing"
+NAME="PaneShift Local Signing"
 if security find-identity -p codesigning | grep -q "$NAME"; then
   echo "Identity already exists: $NAME"
   exit 0

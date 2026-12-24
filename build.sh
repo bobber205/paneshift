@@ -1,22 +1,23 @@
 #!/bin/bash
-# ./build.sh           build dist/Windows Like Windows.app
+# ./build.sh           build dist/PaneShift.app
 # ./build.sh install   also copy it to /Applications and relaunch it
 set -euo pipefail
 cd "$(dirname "$0")"
-NAME="Windows Like Windows"
-IDENTITY="Windows Like Windows Local Signing"
+NAME="PaneShift"
+IDENTITY="PaneShift Local Signing"
 APP="$PWD/dist/$NAME.app"
 
 swift build -c release
 mkdir -p "$APP/Contents/MacOS"
-cp .build/release/WindowsLikeWindows "$APP/Contents/MacOS/WindowsLikeWindows"
+cp .build/release/PaneShift "$APP/Contents/MacOS/PaneShift"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>local.alexwait.WindowsLikeWindows</string>
-<key>CFBundleName</key><string>Windows Like Windows</string>
-<key>CFBundleExecutable</key><string>WindowsLikeWindows</string>
+<key>CFBundleIdentifier</key><string>local.alexwait.PaneShift</string>
+<key>CFBundleDisplayName</key><string>PaneShift</string>
+<key>CFBundleName</key><string>PaneShift</string>
+<key>CFBundleExecutable</key><string>PaneShift</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
@@ -36,7 +37,7 @@ fi
 echo "Built: $APP"
 
 if [[ "${1:-}" == "install" ]]; then
-  pkill -x WindowsLikeWindows || true
+  pkill -x PaneShift || true
   ditto "$APP" "/Applications/$NAME.app"
   open "/Applications/$NAME.app"
   echo "Installed and launched: /Applications/$NAME.app"

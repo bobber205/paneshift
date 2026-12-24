@@ -1,6 +1,8 @@
-# windows-like-windows
+# PaneShift
 
-A small macOS menu-bar app that moves the focused window with keyboard shortcuts.
+A fast, native macOS menu-bar app that glides the focused window across displays and snaps it to screen edges with 5 keyboard shortcuts — zero dependencies, zero telemetry.
+
+*(Formerly `windows-like-windows`.)*
 
 ![Menu bar icon](docs/menu-bar-icon.png)
 
@@ -31,15 +33,15 @@ it the app is signed ad hoc, and macOS drops the Accessibility grant on every re
 ## Develop
 
 ```sh
-swift test                                              # layout rules
-swift run WindowsLikeWindows --render-icon docs/menu-bar-icon.png
+swift test                                     # layout rules
+swift run PaneShift --render-icon docs/menu-bar-icon.png
 ```
 
 Needs only the Xcode Command Line Tools. The layout rules live in `Sources/WindowGeometry`
-and have no AppKit dependency; the app in `Sources/WindowsLikeWindows` reads the focused
+and have no AppKit dependency; the app in `Sources/PaneShift` reads the focused
 window through the Accessibility API and registers the shortcuts with Carbon hot keys.
 
-Moves are logged: `log stream --info --predicate 'subsystem == "local.alexwait.WindowsLikeWindows"'`.
+Moves are logged: `log stream --info --predicate 'subsystem == "local.alexwait.PaneShift"'`.
 
 ## Limits
 

@@ -4,7 +4,7 @@ final class HotKeys {
     private var handlers: [UInt32: () -> Void] = [:]
     private var refs: [EventHotKeyRef] = []
     private var eventHandler: EventHandlerRef?
-    private let signature: OSType = 0x574C_574B // "WLWK"
+    private let signature: OSType = 0x504E_5348 // "PNSH"
 
     @discardableResult
     func register(keyCode: Int, modifiers: Int, handler: @escaping () -> Void) -> Bool {

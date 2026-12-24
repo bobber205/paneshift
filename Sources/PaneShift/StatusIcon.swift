@@ -10,7 +10,7 @@ enum StatusIcon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Windows Like Windows"
+        image.accessibilityDescription = "PaneShift"
         return image
     }
 

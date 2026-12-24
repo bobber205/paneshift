@@ -1,0 +1,98 @@
+{
+  "model": "gemini-nano-banana-3",
+  "style": "Style: ultra-crisp, high-resolution modern macOS product design asset, sharp typography, clean spacing, realistic subtle lighting, zero watermarks, zero blurry gibberish.",
+  "chroma": false,
+  "rawDir": "raw",
+  "outDir": "concepts",
+  "format": "png",
+  "assets": [
+    {
+      "name": "prefs-1-native-sequoia-light",
+      "style": "Style: high-resolution native macOS Sequoia Settings application window screenshot in Light Mode, realistic macOS window chrome with red/yellow/green traffic lights, translucent frosted toolbar, crisp SF Pro typography, subtle neutral light desktop wallpaper framing, zero watermarks.",
+      "prompt": "UI design mockup of 'PaneShift' Preferences window on macOS in a clean Native Light Mode aesthetic. Top centered segmented icon tabs: 'Shortcuts' (selected), 'Behavior', 'General'. Hero visual banner card at top showing a clean vector diagram of two side-by-side monitors with a sleek cobalt-blue window gliding from the right display to the left display and snapping with subtle '1/2 -> 1/3 -> 2/3' width step pills. Below: crisp inset grouped macOS card listing 5 editable shortcut rows with tactile light keycap recorder pills: 'Move Left / Snap Left' [⌥ ⌘ ←], 'Move Right / Snap Right' [⌥ ⌘ →], 'Maximize Window' [⌥ ⌘ F], 'Move Left & Maximize' [⌃ ⌥ ⌘ ←], 'Move Right & Maximize' [⌃ ⌥ ⌘ →]. Bottom compact status strip showing green dot 'Accessibility Granted', a native blue toggle switch 'Launch at Login', a compact 'Window Gap: 4 px' slider, and 'Reset Defaults' button.",
+      "aspectRatio": "4:3",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 768
+    },
+    {
+      "name": "prefs-2-midnight-glass-pro",
+      "style": "Style: high-resolution native macOS desktop utility Preferences window screenshot in sleek Dark Glass Pro Mode (deep slate #0E1117, subtle 1px translucent borders, electric indigo #4F6EF7 and cyan #38BDF8 accents), realistic macOS window chrome with traffic lights, sharp SF Pro typography, presented on a subtle dark moody desktop backdrop, zero watermarks.",
+      "prompt": "UI design mockup of 'PaneShift' Preferences window in a polished Dark-Glass Pro Utility theme matching modern indie macOS apps. Clean header with geometric PaneShift app icon, title 'PaneShift', version pill 'v1.0', and top tab bar 'Shortcuts | Snapping | General'. Top visual stage card showing two sleek dark-bezel monitors side by side with a glowing cyan-indigo highlighted window pane gliding across the display boundary along a subtle illuminated rail, with active fraction badges '1/2' '1/3' '2/3'. Middle section: crisp dark-glass rows for the 5 core shortcuts with engraved dark keycap badges ('⌥ ⌘ ←', '⌥ ⌘ →', '⌥ ⌘ F', '⌃ ⌥ ⌘ ←', '⌃ ⌥ ⌘ →') where one row shows a glowing indigo focus ring 'Press keys...'. Footer bar with emerald pill 'Accessibility Active', toggle 'Launch at Login', and 'Window Gap' segmented selector '0px | 4px | 8px'.",
+      "aspectRatio": "4:3",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 768
+    },
+    {
+      "name": "prefs-3-split-rail-studio",
+      "style": "Style: high-resolution native macOS Settings window screenshot in warm Nordic Dark Graphite (#181A20, crisp frosted sidebar, sky-blue and soft amber accents), realistic macOS window chrome with traffic lights, ultra-clean Apple HIG spacing and typography, zero watermarks.",
+      "prompt": "UI design mockup of 'PaneShift' Preferences window using a classic macOS split-sidebar layout. Left translucent sidebar with small PaneShift icon at top and clean navigation items: 'Shortcuts' (active blue highlight), 'Multi-Monitor', 'Snap Cycling', 'General', 'License'. Right detail pane with grouped macOS inset cards: Card 1 'Keyboard Flow' with the 5 crisp shortcut rows and clean pill keycap recorders ('⌥⌘←', '⌥⌘→', '⌥⌘F', '⌃⌥⌘←', '⌃⌥⌘→'). Card 2 'Multi-Monitor Behavior' featuring toggles 'Preserve snap width across displays' (ON), 'Snap to inner edge before crossing' (OFF), and 'Cycle widths: 1/2 -> 1/3 -> 2/3' dropdown. Card 3 'System' showing green check 'Accessibility Permission Granted' and 'Launch at Login' toggle. Calm, refined, effortless indie Mac craftsmanship.",
+      "aspectRatio": "4:3",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 768
+    },
+    {
+      "name": "prefs-4-compact-popover-control",
+      "style": "Style: high-resolution native macOS Control Center style floating menu-bar utility popover and attached compact Preferences card, frosted adaptive dark glass material, vibrant macOS accent highlights, razor-sharp typography, clean minimalist product presentation, zero watermarks.",
+      "prompt": "UI design mockup of 'PaneShift' featuring a refined macOS menu bar at top with a crisp dual-pane template icon selected, dropping down an ultra-clean translucent dark-frosted utility panel (no clunky chrome, Control Center aesthetic). Top of panel: header 'PaneShift' with gear icon and active green 'Ready' dot. Interactive mini dual-display visual widget showing 'Display 1' and 'Display 2' with clickable snap zones (Left 1/2, Left 1/3, Full, Right 1/2) glowing softly in blue. Below: compact tactile shortcut reference & recorder list for 'Move / Snap Left (⌥⌘←)', 'Move / Snap Right (⌥⌘→)', 'Maximize (⌥⌘F)', 'Throw & Maximize (⌃⌥⌘←/→)'. Bottom row: two sleek Control Center pill tiles for 'Launch at Login (On)' and 'Window Gap (4 px)' plus subtle 'Preferences…' and 'Quit' links.",
+      "aspectRatio": "4:3",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 768
+    },
+    {
+      "name": "icon-1-indigo-glide",
+      "style": "Style: modern native macOS app icon design following Apple HIG squircle geometry, crisp vector-inspired 3D precision, subtle dimensional depth and soft studio rim lighting, centered with clean padding inside a rounded-square squircle app icon frame on a clean neutral dark studio surface, zero text, zero letters, no watermarks.",
+      "prompt": "Design a sleek, iconic macOS app icon for 'PaneShift', a fast multi-monitor window mover. Inside a rich deep midnight-indigo squircle (#10162F to #1E2952 gradient), show two crisp floating rounded window panes gliding horizontally along a luminous electric-cyan (#38BDF8) and cobalt (#4F6EF7) kinetic track: the left pane is frosted ice-white glass and the right pane is glowing translucent cobalt, joined by a razor-sharp minimalist directional chevron arrow indicating swift horizontal motion. Clean geometric balance, legible at 1024px and 32px, zero text.",
+      "aspectRatio": "1:1",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 512
+    },
+    {
+      "name": "icon-2-cobalt-split-pane",
+      "style": "Style: modern native macOS app icon design following Apple HIG squircle geometry, luminous vibrant Apple-style gradients, crisp minimalist silhouette, soft depth shadows, centered inside a rounded-square squircle app icon frame on a subtle clean light-gray background, zero text, zero letters, no watermarks.",
+      "prompt": "Design an ultra-clean, timeless macOS app icon for 'PaneShift', a keyboard window snapping utility. Inside a vibrant cobalt-to-azure squircle gradient (#2563EB to #0EA5E9), depict a crisp minimalist rounded display frame holding a bright solid porcelain-white left half window pane and a subtle frosted translucent glass right pane, with a crisp subtle horizontal snapping arrow nudging between them. Inspired by classic native Apple utility icons — bold, unmistakable at 16px in the Dock, zero text.",
+      "aspectRatio": "1:1",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 512
+    },
+    {
+      "name": "icon-3-obsidian-amber-rail",
+      "style": "Style: precision-crafted native macOS pro utility app icon following Apple HIG squircle geometry, anodized dark hardware aesthetic, subtle glass refraction and crisp studio edge lighting, centered inside a rounded-square squircle frame on a dark neutral surface, zero text, zero letters, no watermarks.",
+      "prompt": "Design a refined pro-developer macOS app icon for 'PaneShift'. Inside a brushed dark obsidian-graphite squircle (#14161B to #232732), feature two machined smoked-glass window tiles aligned on a horizontal precision rail, with a vivid warm amber-gold (#F59E0B) kinetic light beam and crisp directional arrow sliding from the left tile into the right tile, echoing mechanical precision and keyboard speed. High contrast, razor-sharp edges, zero text.",
+      "aspectRatio": "1:1",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 512
+    },
+    {
+      "name": "icon-4-frost-prism-shift",
+      "style": "Style: contemporary macOS Tahoe liquid-glass app icon design following Apple HIG squircle geometry, layered translucent frosted glass panes with subtle specular highlights and soft chromatic rim glow, centered inside a rounded-square squircle frame on a soft neutral backdrop, zero text, zero letters, no watermarks.",
+      "prompt": "Design a sleek modern liquid-glass macOS app icon for 'PaneShift'. Inside a cool deep slate-teal squircle (#0F172A to #164E63), showcase three layered translucent frosted glass window panes stepping horizontally across a screen grid (representing 1/2, 1/3, and 2/3 width snapping), tinted in luminous ice-white, sky cyan (#38BDF8), and vibrant indigo-violet (#818CF8), with clean crisp rounded corners and subtle glowing glass edges. Minimalist, sculptural, zero text.",
+      "aspectRatio": "1:1",
+      "resolution": "1K",
+      "mode": "full",
+      "chroma": false,
+      "frames": 1,
+      "height": 512
+    }
+  ]
+}
