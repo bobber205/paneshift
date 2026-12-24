@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/icon.png" alt="PaneShift app icon" width="108">
+</p>
+
 # PaneShift
 
 A fast, native macOS menu-bar app that glides the focused window across displays and snaps it to screen edges with 5 keyboard shortcuts — zero dependencies, zero telemetry.

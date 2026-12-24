@@ -1,0 +1,7 @@
+{
+  "prefix": "PS",
+  "name": "PaneShift",
+  "accent": "#2563eb",
+  "repo_url": "https://github.com/bobber205/paneshift",
+  "docs": ["docs/GTM.md", "docs/assets/prefs-mockup.png"]
+}
