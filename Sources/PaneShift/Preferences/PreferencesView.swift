@@ -89,6 +89,9 @@ struct PreferencesView: View {
             ForEach(PreferencesTab.allCases) { tab in
                 let isSelected = selectedTab == tab
                 Button {
+                    if tab != .shortcuts {
+                        store.stopRecording()
+                    }
                     selectedTab = tab
                 } label: {
                     VStack(spacing: 3) {
@@ -216,7 +219,16 @@ private struct ShortcutsTabView: View {
                     ShortcutRow(
                         action: action,
                         combo: store.settings.combo(for: action),
-                        isHovered: hoveredAction == action
+                        isRecording: store.recordingAction == action,
+                        errorMessage: store.inlineError(for: action),
+                        isHovered: hoveredAction == action,
+                        onToggleRecord: {
+                            store.toggleRecording(for: action)
+                        },
+                        onClear: {
+                            store.stopRecording()
+                            _ = store.setShortcut(nil, for: action)
+                        }
                     )
                     .onHover { inside in
                         hoveredAction = inside ? action : (hoveredAction == action ? nil : hoveredAction)
@@ -231,29 +243,118 @@ private struct ShortcutsTabView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
+        .onDisappear {
+            store.stopRecording()
+        }
     }
 }
 
 private struct ShortcutRow: View {
     let action: PaneAction
-    let combo: KeyCombo
+    let combo: KeyCombo?
+    let isRecording: Bool
+    let errorMessage: String?
     let isHovered: Bool
+    let onToggleRecord: () -> Void
+    let onClear: () -> Void
 
     var body: some View {
-        HStack {
-            Text(action.title)
-                .font(.system(size: 13))
-                .foregroundColor(.primary)
-            Spacer()
-            HStack(spacing: 5) {
-                ForEach(Array(combo.tokens.enumerated()), id: \.offset) { _, token in
-                    KeycapView(label: token)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Text(action.title)
+                    .font(.system(size: 13))
+                    .foregroundColor(.primary)
+
+                Spacer()
+
+                if isRecording {
+                    HStack(spacing: 6) {
+                        Text("Press keys…")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(Color.accentColor)
+                        Text("Esc")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Color(nsColor: .controlBackgroundColor))
+                            )
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.10))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(Color.accentColor, lineWidth: 1.5)
+                    )
+                    .onTapGesture {
+                        onToggleRecord()
+                    }
+                } else {
+                    HStack(spacing: 6) {
+                        Button(action: onToggleRecord) {
+                            if let combo {
+                                HStack(spacing: 5) {
+                                    ForEach(Array(combo.tokens.enumerated()), id: \.offset) { _, token in
+                                        KeycapView(label: token)
+                                    }
+                                }
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 2)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(isHovered ? Color.accentColor.opacity(0.08) : Color.clear)
+                                )
+                            } else {
+                                Text("Click to set")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.secondary)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .fill(Color(nsColor: .controlBackgroundColor))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .stroke(Color(nsColor: .separatorColor), lineWidth: 0.75)
+                                    )
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .help("Click to record a new shortcut (Delete to clear)")
+
+                        if combo != nil && isHovered {
+                            Button(action: onClear) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Clear shortcut")
+                        }
+                    }
                 }
+            }
+
+            if let errorMessage {
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10))
+                    Text(errorMessage)
+                        .font(.system(size: 11))
+                }
+                .foregroundColor(Color(nsColor: .systemOrange))
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(isHovered ? Color.accentColor.opacity(0.06) : Color.clear)
+        .padding(.vertical, 8)
+        .background(isRecording ? Color.accentColor.opacity(0.05) : (isHovered ? Color.accentColor.opacity(0.04) : Color.clear))
     }
 }
 

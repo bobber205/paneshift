@@ -35,4 +35,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) {
         store.refreshSystemStatus()
     }
+
+    func windowDidResignKey(_ notification: Notification) {
+        store.stopRecording()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        store.stopRecording()
+    }
 }

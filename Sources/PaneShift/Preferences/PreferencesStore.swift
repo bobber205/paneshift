@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import ServiceManagement
@@ -17,11 +18,18 @@ final class PreferencesStore: ObservableObject {
     @Published var launchAtLogin: Bool = false
     @Published var launchAtLoginError: String?
 
+    // Hotkey recording & inline conflict/registration feedback
+    @Published var recordingAction: PaneAction?
+    @Published var shortcutFeedback: [PaneAction: String] = [:]
+    @Published var registrationErrors: [PaneAction: String] = [:]
+
     var onSettingsChanged: ((PaneShiftSettings) -> Void)?
+    var onRecordingChanged: ((Bool) -> Void)?
 
     private let userDefaults: UserDefaults
     private let storageKey: String
     private let mover: WindowMover
+    private var keyMonitor: Any?
 
     init(
         mover: WindowMover,
@@ -35,9 +43,124 @@ final class PreferencesStore: ObservableObject {
         refreshSystemStatus()
     }
 
+    deinit {
+        if let keyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+        }
+    }
+
     func resetDefaults() {
+        stopRecording()
+        shortcutFeedback.removeAll()
         settings = .defaults
     }
+
+    // MARK: - Shortcut Recording
+
+    func toggleRecording(for action: PaneAction) {
+        if recordingAction == action {
+            stopRecording()
+        } else {
+            startRecording(for: action)
+        }
+    }
+
+    func startRecording(for action: PaneAction) {
+        let wasRecording = recordingAction != nil
+        shortcutFeedback[action] = nil
+        recordingAction = action
+
+        if !wasRecording {
+            onRecordingChanged?(true)
+        }
+
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let activeAction = self.recordingAction else {
+                    return event
+                }
+                self.handleRecordedKeyEvent(event, for: activeAction)
+                return nil
+            }
+        }
+    }
+
+    func stopRecording() {
+        guard recordingAction != nil || keyMonitor != nil else { return }
+        recordingAction = nil
+        if let monitor = keyMonitor {
+            NSEvent.removeMonitor(monitor)
+            keyMonitor = nil
+        }
+        onRecordingChanged?(false)
+    }
+
+    @discardableResult
+    func setShortcut(_ combo: KeyCombo?, for action: PaneAction) -> String? {
+        guard let combo else {
+            shortcutFeedback[action] = nil
+            settings.shortcuts.removeValue(forKey: action)
+            return nil
+        }
+
+        guard combo.hasModifier else {
+            let msg = "Include at least one modifier key (⌘, ⌥, ⌃, or ⇧)."
+            shortcutFeedback[action] = msg
+            return msg
+        }
+
+        if let conflict = settings.conflictingAction(for: combo, excluding: action) {
+            let msg = "Already assigned to \(conflict.title)."
+            shortcutFeedback[action] = msg
+            return msg
+        }
+
+        shortcutFeedback[action] = nil
+        settings.shortcuts[action] = combo
+        return nil
+    }
+
+    func inlineError(for action: PaneAction) -> String? {
+        shortcutFeedback[action] ?? registrationErrors[action]
+    }
+
+    private func handleRecordedKeyEvent(_ event: NSEvent, for action: PaneAction) {
+        let keyCode = Int(event.keyCode)
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+
+        // Esc cancels recording without changing the shortcut
+        if keyCode == 53 && flags.isEmpty {
+            shortcutFeedback[action] = nil
+            stopRecording()
+            return
+        }
+
+        // Backspace or Forward Delete without modifiers clears the shortcut
+        if (keyCode == 51 || keyCode == 117) && flags.isEmpty {
+            _ = setShortcut(nil, for: action)
+            stopRecording()
+            return
+        }
+
+        let combo = KeyCombo(
+            keyCode: keyCode,
+            modifiers: Self.carbonModifiers(from: flags)
+        )
+        if setShortcut(combo, for: action) == nil {
+            stopRecording()
+        }
+    }
+
+    static func carbonModifiers(from flags: NSEvent.ModifierFlags) -> Int {
+        var mask = 0
+        if flags.contains(.command) { mask |= KeyCombo.cmdMask }
+        if flags.contains(.option) { mask |= KeyCombo.optionMask }
+        if flags.contains(.control) { mask |= KeyCombo.controlMask }
+        if flags.contains(.shift) { mask |= KeyCombo.shiftMask }
+        return mask
+    }
+
+    // MARK: - System Status & Launch at Login
 
     func refreshSystemStatus() {
         launchAtLogin = SMAppService.mainApp.status == .enabled

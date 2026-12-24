@@ -11,36 +11,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var preferencesWindowController = PreferencesWindowController(store: preferencesStore)
 
     private var statusItem: NSStatusItem?
+    private var shortcutSummaryItems: [PaneAction: NSMenuItem] = [:]
+    private let hotKeyWarningItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let setupItem = NSMenuItem(title: "", action: #selector(handleSetupAction), keyEquivalent: "")
     private let installShortcutItem = NSMenuItem(title: "Install Helper Shortcut…", action: #selector(installHelperShortcut), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
-    private var failedHotKeys: [String] = []
     private var latestBridgeStatus: BridgeStatus = .needsAutomationPermission(denied: false)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let settings = preferencesStore.settings
-        for action in PaneAction.allCases {
-            let combo = settings.combo(for: action)
-            let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers) { [mover] in
-                switch action {
-                case .moveLeft: mover.move(.left)
-                case .moveRight: mover.move(.right)
-                case .maximize: mover.maximize()
-                case .moveLeftMaximize: mover.maximize(.left)
-                case .moveRightMaximize: mover.maximize(.right)
-                }
+        preferencesStore.onSettingsChanged = { [weak self] updated in
+            guard let self else { return }
+            self.applyMenuBarVisibility(updated.showMenuBarIcon)
+            if self.preferencesStore.recordingAction == nil {
+                self.reregisterHotKeys(using: updated)
             }
-            if !ok {
-                failedHotKeys.append(combo.compactLabel)
-            }
+            self.updateShortcutMenuLabels(using: updated)
         }
 
-        preferencesStore.onSettingsChanged = { [weak self] updated in
-            self?.applyMenuBarVisibility(updated.showMenuBarIcon)
+        preferencesStore.onRecordingChanged = { [weak self] isRecording in
+            guard let self else { return }
+            if isRecording {
+                self.hotKeys.unregisterAll()
+            } else {
+                self.reregisterHotKeys(using: self.preferencesStore.settings)
+            }
         }
 
         installStatusItem()
-        applyMenuBarVisibility(settings.showMenuBarIcon)
+        let initialSettings = preferencesStore.settings
+        reregisterHotKeys(using: initialSettings)
+        updateShortcutMenuLabels(using: initialSettings)
+        applyMenuBarVisibility(initialSettings.showMenuBarIcon)
         latestBridgeStatus = mover.bridgeStatus
 
         if CommandLine.arguments.contains("--open-preferences") {
@@ -51,6 +52,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openPreferences()
         return true
+    }
+
+    private func reregisterHotKeys(using settings: PaneShiftSettings) {
+        let errors = hotKeys.reregister(settings: settings) { [mover] action in
+            switch action {
+            case .moveLeft: mover.move(.left)
+            case .moveRight: mover.move(.right)
+            case .maximize: mover.maximize()
+            case .moveLeftMaximize: mover.maximize(.left)
+            case .moveRightMaximize: mover.maximize(.right)
+            }
+        }
+        preferencesStore.registrationErrors = errors
+
+        if errors.isEmpty {
+            hotKeyWarningItem.isHidden = true
+        } else {
+            let failedLabels = PaneAction.allCases
+                .filter { errors[$0] != nil }
+                .compactMap { settings.combo(for: $0)?.compactLabel ?? $0.title }
+            hotKeyWarningItem.title = "Shortcut conflict: \(failedLabels.joined(separator: ", "))"
+            hotKeyWarningItem.isHidden = false
+        }
     }
 
     private func installStatusItem() {
@@ -66,14 +90,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(prefsItem)
         menu.addItem(.separator())
 
-        let settings = preferencesStore.settings
         for action in PaneAction.allCases {
-            let combo = settings.combo(for: action)
-            menu.addItem(disabled("\(combo.compactLabel)   \(action.menuDescription)"))
+            let summaryItem = disabled("")
+            shortcutSummaryItems[action] = summaryItem
+            menu.addItem(summaryItem)
         }
-        if !failedHotKeys.isEmpty {
-            menu.addItem(disabled("Could not register \(failedHotKeys.joined(separator: ", "))"))
-        }
+
+        hotKeyWarningItem.isEnabled = false
+        hotKeyWarningItem.isHidden = true
+        menu.addItem(hotKeyWarningItem)
+
         menu.addItem(.separator())
         setupItem.target = self
         menu.addItem(setupItem)
@@ -88,11 +114,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
     }
 
+    private func updateShortcutMenuLabels(using settings: PaneShiftSettings) {
+        for action in PaneAction.allCases {
+            let prefix = settings.combo(for: action)?.compactLabel ?? "Not set"
+            shortcutSummaryItems[action]?.title = "\(prefix)   \(action.menuDescription)"
+        }
+    }
+
     private func applyMenuBarVisibility(_ visible: Bool) {
         statusItem?.isVisible = visible
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        updateShortcutMenuLabels(using: preferencesStore.settings)
+
         let status = mover.bridgeStatus
         latestBridgeStatus = status
         preferencesStore.bridgeStatus = status

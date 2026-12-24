@@ -1,10 +1,18 @@
 import Carbon.HIToolbox
+import WindowGeometry
 
 final class HotKeys {
     private var handlers: [UInt32: () -> Void] = [:]
     private var refs: [EventHotKeyRef] = []
     private var eventHandler: EventHandlerRef?
     private let signature: OSType = 0x504E_5348 // "PNSH"
+
+    deinit {
+        unregisterAll()
+        if let eventHandler {
+            RemoveEventHandler(eventHandler)
+        }
+    }
 
     @discardableResult
     func register(keyCode: Int, modifiers: Int, handler: @escaping () -> Void) -> Bool {
@@ -23,6 +31,43 @@ final class HotKeys {
         refs.append(ref)
         handlers[id] = handler
         return true
+    }
+
+    func unregisterAll() {
+        for ref in refs {
+            UnregisterEventHotKey(ref)
+        }
+        refs.removeAll()
+        handlers.removeAll()
+    }
+
+    /// Replaces all active global hotkeys with the bindings in `settings`.
+    /// Returns per-action error messages for any duplicate or OS-rejected registrations.
+    @discardableResult
+    func reregister(
+        settings: PaneShiftSettings,
+        handler: @escaping (PaneAction) -> Void
+    ) -> [PaneAction: String] {
+        unregisterAll()
+        var errors: [PaneAction: String] = [:]
+        var seenCombos: [KeyCombo: PaneAction] = [:]
+
+        for action in PaneAction.allCases {
+            guard let combo = settings.combo(for: action) else { continue }
+            if let existing = seenCombos[combo] {
+                errors[action] = "Conflicts with \(existing.title)"
+                continue
+            }
+            seenCombos[combo] = action
+
+            let registered = register(keyCode: combo.keyCode, modifiers: combo.modifiers) {
+                handler(action)
+            }
+            if !registered {
+                errors[action] = "Could not register \(combo.compactLabel) (in use by macOS or another app)"
+            }
+        }
+        return errors
     }
 
     private func installEventHandlerIfNeeded() {

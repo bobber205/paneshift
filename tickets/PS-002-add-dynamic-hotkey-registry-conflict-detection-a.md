@@ -4,10 +4,10 @@ type: task
 title: "Add Dynamic HotKey Registry, Conflict Detection, and Keycap Shortcut Recorder"
 feature: preferences-window
 parent:
-status: todo
+status: done
 model: Gemini 4 Neon (Low)
 touches: [Sources/PaneShift/HotKeys.swift, Sources/PaneShift/AppDelegate.swift, Sources/PaneShift/Preferences/]
-owner:
+owner: Gemini 4 Neon
 branch:
 pr:
 blocked_on:
@@ -27,13 +27,15 @@ Currently `AppDelegate.swift` registers 5 hardcoded shortcuts once on launch and
 - Update the menu-bar dropdown shortcut summary lines dynamically whenever shortcuts change or `Reset Defaults` is clicked.
 
 ## Acceptance criteria
-- [ ] All 5 shortcuts can be customized in the `Shortcuts` tab and immediately take effect without restarting PaneShift.
-- [ ] Pressing `Esc` cancels recording; pressing an existing PaneShift combo warns about the duplicate instead of silently colliding.
-- [ ] Failed Carbon hotkey registrations are surfaced inline on the corresponding shortcut row.
-- [ ] Menu-bar dropdown labels reflect updated key combos live, and `Reset Defaults` restores and re-registers all 5 default bindings.
-- [ ] Unit tests cover `KeyCombo` encoding/decoding and symbol formatting; `swift test` passes.
+- [x] All 5 shortcuts can be customized in the `Shortcuts` tab and immediately take effect without restarting PaneShift.
+- [x] Pressing `Esc` cancels recording; pressing an existing PaneShift combo warns about the duplicate instead of silently colliding.
+- [x] Failed Carbon hotkey registrations are surfaced inline on the corresponding shortcut row.
+- [x] Menu-bar dropdown labels reflect updated key combos live, and `Reset Defaults` restores and re-registers all 5 default bindings.
+- [x] Unit tests cover `KeyCombo` encoding/decoding and symbol formatting; `swift test` passes.
 
 ## Verification
+- `swift test` — 22/22 tests passing (including `keyComboFormatsModifiersAndSpecialKeysInAppleOrder` and `conflictingActionDetectsDuplicateAcrossOtherActionsOnly`).
+- `swift build -c release` and `./build.sh install --open-preferences` — zero warnings, cleanly installed into `/Applications/PaneShift.app`.
 
 
 ## Notes
@@ -41,3 +43,4 @@ Currently `AppDelegate.swift` registers 5 hardcoded shortcuts once on launch and
 
 ## Log
 - 2026-12-23 (Gemini 4 Neon) Created.
+- 2026-12-23 (Gemini 4 Neon) Implemented HotKeys.unregisterAll/reregister, click-to-record keycap UI with duplicate & OS conflict warnings, live menu labels, and 22/22 tests

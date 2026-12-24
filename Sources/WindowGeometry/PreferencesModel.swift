@@ -69,6 +69,10 @@ public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
         tokens.joined()
     }
 
+    public var hasModifier: Bool {
+        (modifiers & (Self.cmdMask | Self.optionMask | Self.controlMask | Self.shiftMask)) != 0
+    }
+
     public static func defaultCombo(for action: PaneAction) -> KeyCombo {
         let move = cmdMask | optionMask
         let moveMax = cmdMask | optionMask | controlMask
@@ -139,6 +143,23 @@ public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
         case 46: return "M"
         case 47: return "."
         case 50: return "`"
+        case 115: return "↖"
+        case 116: return "⇞"
+        case 117: return "⌦"
+        case 119: return "↘"
+        case 121: return "⇟"
+        case 122: return "F1"
+        case 120: return "F2"
+        case 99: return "F3"
+        case 118: return "F4"
+        case 96: return "F5"
+        case 97: return "F6"
+        case 98: return "F7"
+        case 100: return "F8"
+        case 101: return "F9"
+        case 109: return "F10"
+        case 103: return "F11"
+        case 111: return "F12"
         default: return "#\(keyCode)"
         }
     }
@@ -239,8 +260,18 @@ public struct PaneShiftSettings: Codable, Equatable, Sendable {
         self.showMenuBarIcon = showMenuBarIcon
     }
 
-    public func combo(for action: PaneAction) -> KeyCombo {
-        shortcuts[action] ?? KeyCombo.defaultCombo(for: action)
+    public func combo(for action: PaneAction) -> KeyCombo? {
+        shortcuts[action]
+    }
+
+    /// Returns another action already bound to `combo`, if any.
+    public func conflictingAction(for combo: KeyCombo, excluding action: PaneAction) -> PaneAction? {
+        for other in PaneAction.allCases where other != action {
+            if shortcuts[other] == combo {
+                return other
+            }
+        }
+        return nil
     }
 
     public static func load(from defaults: UserDefaults, key: String = "local.alexwait.PaneShift.settings.v1") -> PaneShiftSettings {
