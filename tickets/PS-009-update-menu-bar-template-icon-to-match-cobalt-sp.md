@@ -4,10 +4,10 @@ type: task
 title: Update Menu Bar Template Icon to Match Cobalt Split Pane App Icon
 feature: preferences-window
 parent:
-status: todo
+status: done
 model: Gemini 4 Helium (Low)
 touches: [Sources/PaneShift/StatusIcon.swift, docs/menu-bar-icon.png]
-owner:
+owner: Gemini 4 Neon
 branch:
 pr:
 blocked_on:
@@ -23,12 +23,13 @@ updated: 2026-12-23
 - Regenerate `docs/menu-bar-icon.png` via `swift run PaneShift --render-icon docs/menu-bar-icon.png` and visually inspect it in both light and dark swatches.
 
 ## Acceptance criteria
-- [ ] Menu bar icon renders as a crisp macOS template image (`isTemplate = true`) matching the Cobalt Split Pane silhouette with its center shift arrow.
-- [ ] Legible at 18×18pt in both Light and Dark macOS menu bars.
-- [ ] `docs/menu-bar-icon.png` is regenerated and matches the new icon.
-- [ ] `swift test` and `./build.sh install` pass cleanly.
+- [x] Menu bar icon renders as a crisp macOS template image (`isTemplate = true`) matching the Cobalt Split Pane silhouette with its center shift arrow.
+- [x] Legible at 18×18pt in both Light and Dark macOS menu bars.
+- [x] `docs/menu-bar-icon.png` is regenerated and matches the new icon.
+- [x] `swift test` and `./build.sh install` pass cleanly.
 
 ## Verification
+- Regenerated `docs/menu-bar-icon.png` via `swift run PaneShift --render-icon docs/menu-bar-icon.png` and visually inspected light & dark swatches — crisp rounded split panes with knocked-out horizontal shift arrow (`→`).
 
 
 ## Notes
@@ -36,3 +37,4 @@ updated: 2026-12-23
 
 ## Log
 - 2026-12-23 (Gemini 4 Neon) Created.
+- 2026-12-23 (Gemini 4 Neon) Redesigned StatusIcon template silhouette with center shift arrow matching Cobalt Split Pane and regenerated docs/menu-bar-icon.png

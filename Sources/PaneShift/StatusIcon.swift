@@ -1,6 +1,8 @@
 import AppKit
 
-/// A screen holding two tiled windows: the left one solid, the right one outlined.
+/// Menu bar template silhouette matching the Cobalt Split Pane app icon:
+/// a rounded display frame containing a solid left pane, an outlined right pane,
+/// and a crisp horizontal shift arrow (`→`) bridging across the split.
 enum StatusIcon {
     static let pointSize = NSSize(width: 18, height: 18)
 
@@ -14,7 +16,7 @@ enum StatusIcon {
         return image
     }
 
-    /// Draws in an 18 x 18 design grid scaled to fill `rect`.
+    /// Draws in an 18 x 18 design grid scaled to fill `rect` (bottom-left origin).
     static func draw(in rect: NSRect, color: NSColor) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
@@ -22,34 +24,74 @@ enum StatusIcon {
         context.translateBy(x: rect.minX, y: rect.minY)
         context.scaleBy(x: rect.width / 18, y: rect.height / 18)
 
+        // Draw into a transparency layer so `.clear` knocks out only the left pane
+        // without punching through an opaque preview swatch background.
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        defer { context.endTransparencyLayer() }
+
         color.setFill()
         color.setStroke()
 
-        let screenLine: CGFloat = 1.3
-        let screen = NSBezierPath(
-            roundedRect: NSRect(x: 1, y: 3, width: 16, height: 12).insetBy(dx: screenLine / 2, dy: screenLine / 2),
-            xRadius: 2.6,
-            yRadius: 2.6
+        // Outer rounded display frame
+        let frameLine: CGFloat = 1.25
+        let outerFrame = NSBezierPath(
+            roundedRect: NSRect(x: 1.0, y: 2.6, width: 16.0, height: 12.8).insetBy(dx: frameLine / 2, dy: frameLine / 2),
+            xRadius: 2.7,
+            yRadius: 2.7
         )
-        screen.lineWidth = screenLine
-        screen.stroke()
+        outerFrame.lineWidth = frameLine
+        outerFrame.stroke()
 
-        let paneWidth: CGFloat = 5.3
-        let paneHeight: CGFloat = 6.8
-        let paneY: CGFloat = 5.6
-        let leftPane = NSRect(x: 3.4, y: paneY, width: paneWidth, height: paneHeight)
-        let rightPane = NSRect(x: 14.6 - paneWidth, y: paneY, width: paneWidth, height: paneHeight)
+        // Left solid pane + right outlined pane
+        let paneY: CGFloat = 4.9
+        let paneH: CGFloat = 8.2
+        let leftPane = NSRect(x: 3.1, y: paneY, width: 5.5, height: paneH)
+        let rightPane = NSRect(x: 9.4, y: paneY, width: 5.5, height: paneH)
 
-        NSBezierPath(roundedRect: leftPane, xRadius: 1.1, yRadius: 1.1).fill()
+        NSBezierPath(roundedRect: leftPane, xRadius: 1.25, yRadius: 1.25).fill()
 
-        let paneLine: CGFloat = 1
-        let outline = NSBezierPath(
-            roundedRect: rightPane.insetBy(dx: paneLine / 2, dy: paneLine / 2),
-            xRadius: 0.8,
-            yRadius: 0.8
+        let rightLine: CGFloat = 1.05
+        let rightOutline = NSBezierPath(
+            roundedRect: rightPane.insetBy(dx: rightLine / 2, dy: rightLine / 2),
+            xRadius: 1.0,
+            yRadius: 1.0
         )
-        outline.lineWidth = paneLine
-        outline.stroke()
+        rightOutline.lineWidth = rightLine
+        rightOutline.stroke()
+
+        // Center horizontal shift arrow (`→`) bridging from left pane into right pane.
+        // Knock out a clean channel through the left pane and right pane's left border first.
+        let midY: CGFloat = paneY + paneH / 2
+        let shaftStartX: CGFloat = 5.4
+        let tipX: CGFloat = 12.6
+        let headBackX: CGFloat = 10.6
+        let headHalfH: CGFloat = 1.85
+
+        func makeArrowPath() -> NSBezierPath {
+            let p = NSBezierPath()
+            p.lineCapStyle = .round
+            p.lineJoinStyle = .round
+            p.move(to: NSPoint(x: shaftStartX, y: midY))
+            p.line(to: NSPoint(x: tipX, y: midY))
+            p.move(to: NSPoint(x: headBackX, y: midY + headHalfH))
+            p.line(to: NSPoint(x: tipX, y: midY))
+            p.line(to: NSPoint(x: headBackX, y: midY - headHalfH))
+            return p
+        }
+
+        // Knockout halo so the arrow reads cleanly over the solid left pane & center seam
+        context.saveGState()
+        context.setBlendMode(.clear)
+        let knockout = makeArrowPath()
+        knockout.lineWidth = 2.6
+        knockout.stroke()
+        context.restoreGState()
+
+        // Crisp foreground arrow
+        color.setStroke()
+        let arrow = makeArrowPath()
+        arrow.lineWidth = 1.25
+        arrow.stroke()
     }
 
     /// Writes a large light-and-dark preview of the icon, for the README.

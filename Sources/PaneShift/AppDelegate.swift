@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         preferencesStore.onSettingsChanged = { [weak self] updated in
             guard let self else { return }
+            self.mover.updateSettings(updated)
             self.applyMenuBarVisibility(updated.showMenuBarIcon)
             if self.preferencesStore.recordingAction == nil {
                 self.reregisterHotKeys(using: updated)
@@ -39,12 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         installStatusItem()
         let initialSettings = preferencesStore.settings
+        mover.updateSettings(initialSettings)
         reregisterHotKeys(using: initialSettings)
         updateShortcutMenuLabels(using: initialSettings)
         applyMenuBarVisibility(initialSettings.showMenuBarIcon)
         latestBridgeStatus = mover.bridgeStatus
 
-        if CommandLine.arguments.contains("--open-preferences") {
+        if CommandLine.arguments.contains("--open-preferences") || !latestBridgeStatus.isReady {
             openPreferences()
         }
     }
@@ -115,9 +117,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func updateShortcutMenuLabels(using settings: PaneShiftSettings) {
+        let cycle = settings.widthCycle.title
         for action in PaneAction.allCases {
             let prefix = settings.combo(for: action)?.compactLabel ?? "Not set"
-            shortcutSummaryItems[action]?.title = "\(prefix)   \(action.menuDescription)"
+            let desc: String
+            switch action {
+            case .moveLeft: desc = "Move left, then \(cycle)"
+            case .moveRight: desc = "Move right, then \(cycle)"
+            default: desc = action.menuDescription
+            }
+            shortcutSummaryItems[action]?.title = "\(prefix)   \(desc)"
         }
     }
 

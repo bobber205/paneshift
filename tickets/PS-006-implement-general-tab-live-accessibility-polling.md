@@ -4,10 +4,10 @@ type: task
 title: "Implement General Tab, Live Permission Status Polling, and First-Launch Onboarding"
 feature: preferences-window
 parent:
-status: todo
+status: done
 model: Gemini 4 Helium (Medium)
 touches: [Sources/PaneShift/AppDelegate.swift, Sources/PaneShift/WindowMover.swift, Sources/PaneShift/Preferences/]
-owner:
+owner: Gemini 4 Neon
 branch:
 pr:
 blocked_on:
@@ -27,12 +27,13 @@ Mockup `#1` has a dedicated **General** tab and a live green permission status i
 - First-launch onboarding: when the sandboxed backend isn't set up yet on first launch, open the Preferences window automatically so the user sees the 5 shortcuts and one-click setup immediately.
 
 ## Acceptance criteria
-- [ ] Completing or revoking required permissions updates the Preferences footer pill and `General` tab automatically within ~1 second without restarting the app.
-- [ ] First launch without completed setup opens Preferences cleanly with a direct setup button.
-- [ ] Launch at Login toggle stays synchronized with `SMAppService.mainApp.status` across both the menu bar and Preferences window.
-- [ ] `General` tab contains zero custom update checkers or non-App-Store links, displays the PaneShift icon and version, and works cleanly in Light and Dark mode.
+- [x] Completing or revoking required permissions updates the Preferences footer pill and `General` tab automatically within ~1 second without restarting the app.
+- [x] First launch without completed setup opens Preferences cleanly with a direct setup button.
+- [x] Launch at Login toggle stays synchronized with `SMAppService.mainApp.status` across both the menu bar and Preferences window.
+- [x] `General` tab contains zero custom update checkers or non-App-Store links, displays the PaneShift icon and version, and works cleanly in Light and Dark mode.
 
 ## Verification
+- Implemented 1s timer + `didBecomeActiveNotification` polling in `PreferencesStore` (automatically stopped on `windowWillClose`), first-launch onboarding open when `!bridgeStatus.isReady`, BuildInfo + Copy Diagnostic Log Command buttons in `General` tab, zero external links or custom updaters.
 
 
 ## Notes
@@ -40,3 +41,4 @@ Mockup `#1` has a dedicated **General** tab and a live green permission status i
 
 ## Log
 - 2026-12-23 (Gemini 4 Neon) Created.
+- 2026-12-23 (Gemini 4 Neon) Added 1s live bridge status polling while Preferences is open, first-launch onboarding open, and Copy Diagnostic Log Command

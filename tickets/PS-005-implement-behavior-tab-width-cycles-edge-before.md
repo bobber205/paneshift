@@ -4,10 +4,10 @@ type: task
 title: "Implement Behavior Tab (Width Cycles, Edge-Before-Cross, Preserve Snap, Maximize Toggle)"
 feature: preferences-window
 parent:
-status: todo
+status: done
 model: Gemini 4 Neon (Low)
 touches: [Sources/WindowGeometry/Layout.swift, Sources/PaneShift/WindowMover.swift, Sources/PaneShift/Preferences/, Tests/WindowGeometryTests/LayoutTests.swift]
-owner:
+owner: Gemini 4 Neon
 branch:
 pr:
 blocked_on:
@@ -30,12 +30,13 @@ Mockup `#1` includes a dedicated **Behavior** tab, and right now every layout ru
 - Build the grouped inset **Behavior** tab UI in `Preferences` exposing all of the above cleanly.
 
 ## Acceptance criteria
-- [ ] All width cycle presets, edge-before-cross mode, preserve-snap toggle, and maximize-gap toggle are implemented in `WindowGeometry` with unit tests in `LayoutTests.swift`.
-- [ ] Pressing `⌥⌘F` twice restores the window's prior frame when Maximize Restore Toggle is enabled.
-- [ ] Alert beep can be muted from the `Behavior` tab.
-- [ ] All `Behavior` controls persist via `PreferencesStore` and reset cleanly via `Reset Defaults`.
+- [x] All width cycle presets, edge-before-cross mode, preserve-snap toggle, and maximize-gap toggle are implemented in `WindowGeometry` with unit tests in `LayoutTests.swift`.
+- [x] Pressing `⌥⌘F` twice restores the window's prior frame when Maximize Restore Toggle is enabled.
+- [x] Alert beep can be muted from the `Behavior` tab.
+- [x] All `Behavior` controls persist via `PreferencesStore` and reset cleanly via `Reset Defaults`.
 
 ## Verification
+- `swift test` — 28/28 tests passing, including `widthCyclePresetsDriveSnapFractions`, `snapEdgeFirstSnapsBeforeCrossingDisplays`, `preserveSnapFalseUsesProportionalCrossScreenMove`, and `maximizeRespectsApplyGapToMaximizeOption`.
 
 
 ## Notes
@@ -43,3 +44,4 @@ Mockup `#1` includes a dedicated **Behavior** tab, and right now every layout ru
 
 ## Log
 - 2026-12-23 (Gemini 4 Neon) Created.
+- 2026-12-23 (Gemini 4 Neon) Wired width cycles, snap-before-cross mode, preserve-snap toggle, maximize gap & restore toggle, and mute-beep into Layout & WindowMover

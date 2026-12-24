@@ -9,9 +9,18 @@ final class WindowMover: @unchecked Sendable {
     private let backend: WindowMovingBackend
     private let workQueue = DispatchQueue(label: "local.alexwait.PaneShift.window-mover", qos: .userInteractive)
     private var lastMove: (pid: pid_t, frame: CGRect, snap: Snap)?
+    private var preMaximizeFrames: [Int: CGRect] = [:]
+    private var settings: PaneShiftSettings
 
-    init(backend: WindowMovingBackend = ShortcutsBridge()) {
+    init(backend: WindowMovingBackend = ShortcutsBridge(), settings: PaneShiftSettings = .defaults) {
         self.backend = backend
+        self.settings = settings
+    }
+
+    func updateSettings(_ newSettings: PaneShiftSettings) {
+        workQueue.async { [weak self] in
+            self?.settings = newSettings
+        }
     }
 
     var bridgeStatus: BridgeStatus {
@@ -32,31 +41,68 @@ final class WindowMover: @unchecked Sendable {
     }
 
     func move(_ direction: Direction) {
-        act(String(describing: direction)) { frame, screens, remembered in
-            Layout.place(window: frame, screens: screens, direction: direction, lastSnap: remembered)
+        act(String(describing: direction)) { window, screens, remembered, currentSettings in
+            let options = LayoutOptions(settings: currentSettings)
+            return Layout.place(
+                window: window.frame,
+                screens: screens,
+                direction: direction,
+                lastSnap: remembered,
+                options: options
+            )
         }
     }
 
     func maximize(_ direction: Direction? = nil) {
-        act(direction.map { String(describing: $0) } ?? "max") { frame, screens, _ in
-            Layout.maximize(window: frame, screens: screens, direction: direction)
+        act(direction.map { String(describing: $0) } ?? "max") { [weak self] window, screens, _, currentSettings in
+            let options = LayoutOptions(settings: currentSettings)
+            guard let placement = Layout.maximize(
+                window: window.frame,
+                screens: screens,
+                direction: direction,
+                options: options
+            ) else { return nil }
+
+            // Optional toggle-restore: pressing Maximize in place on an already-maximized window
+            // restores its saved pre-maximize frame.
+            if direction == nil,
+               currentSettings.maximizeRestoresPreviousFrame,
+               let self,
+               self.isApproximatelySame(window.frame, placement.frame, tolerance: 12),
+               let previous = self.preMaximizeFrames.removeValue(forKey: window.windowNumber)
+            {
+                return Placement(frame: previous, snap: nil)
+            }
+
+            if direction == nil {
+                self?.preMaximizeFrames[window.windowNumber] = window.frame
+            } else {
+                self?.preMaximizeFrames.removeValue(forKey: window.windowNumber)
+            }
+            return placement
         }
     }
 
-    private func act(_ label: String, _ plan: @escaping (CGRect, [CGRect], Snap?) -> Placement?) {
-        guard let window = WindowInspector.frontmostWindow(), !window.isFullScreen else {
-            NSSound.beep()
-            return
-        }
-
+    private func act(
+        _ label: String,
+        _ plan: @escaping (FrontmostWindow, [CGRect], Snap?, PaneShiftSettings) -> Placement?
+    ) {
+        let front = WindowInspector.frontmostWindow()
         let screens = WindowInspector.visibleScreenFrames()
+
         workQueue.async { [weak self] in
             guard let self else { return }
+            let currentSettings = self.settings
+
+            guard let window = front, !window.isFullScreen else {
+                self.beepIfEnabled(currentSettings)
+                return
+            }
 
             let remembered = self.lastMove.flatMap {
-                ($0.pid == window.pid && self.isSame($0.frame, window.frame)) ? $0.snap : nil
+                ($0.pid == window.pid && self.isApproximatelySame($0.frame, window.frame, tolerance: 4)) ? $0.snap : nil
             }
-            guard let placement = plan(window.frame, screens, remembered) else { return }
+            guard let placement = plan(window, screens, remembered, currentSettings) else { return }
 
             switch self.backend.move(appName: window.ownerName, to: placement.frame) {
             case .success(let elapsed):
@@ -72,7 +118,9 @@ final class WindowMover: @unchecked Sendable {
             case .failure(let error):
                 log.error("\(label, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
                 DispatchQueue.main.async {
-                    NSSound.beep()
+                    if currentSettings.playBeepOnUnavailableMove {
+                        NSSound.beep()
+                    }
                     switch error {
                     case .shortcutNotInstalled:
                         _ = self.backend.installHelperShortcut()
@@ -86,8 +134,15 @@ final class WindowMover: @unchecked Sendable {
         }
     }
 
-    private func isSame(_ a: CGRect, _ b: CGRect) -> Bool {
-        abs(a.minX - b.minX) <= 4 && abs(a.minY - b.minY) <= 4
-            && abs(a.width - b.width) <= 4 && abs(a.height - b.height) <= 4
+    private func beepIfEnabled(_ currentSettings: PaneShiftSettings) {
+        guard currentSettings.playBeepOnUnavailableMove else { return }
+        DispatchQueue.main.async {
+            NSSound.beep()
+        }
+    }
+
+    private func isApproximatelySame(_ a: CGRect, _ b: CGRect, tolerance: CGFloat) -> Bool {
+        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
+            && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
     }
 }

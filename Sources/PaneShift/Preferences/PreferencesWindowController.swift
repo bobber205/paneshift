@@ -26,7 +26,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func showAndActivate() {
-        store.refreshSystemStatus()
+        store.startStatusPolling()
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -34,6 +34,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidBecomeKey(_ notification: Notification) {
         store.refreshSystemStatus()
+        store.refreshScreenLayout()
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -42,5 +43,6 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         store.stopRecording()
+        store.stopStatusPolling()
     }
 }

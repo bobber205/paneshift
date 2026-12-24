@@ -108,3 +108,96 @@ private let rightHalf = Snap(side: .right, fractionIndex: 0)
     let window = CGRect(x: 2400, y: 200, width: 864, height: 525)
     #expect(Layout.maximize(window: window, screens: both)?.frame == right)
 }
+
+@Test func windowGapCreatesSymmetricalOuterMarginsAndInnerGutter() {
+    let opts = LayoutOptions(gap: 8)
+    let leftHalfRect = Layout.snapped(to: left, leftHalf, options: opts)
+    let rightHalfRect = Layout.snapped(to: left, rightHalf, options: opts)
+
+    #expect(leftHalfRect.minX == left.minX + 8)
+    #expect(leftHalfRect.minY == left.minY + 8)
+    #expect(leftHalfRect.height == left.height - 16)
+    #expect(rightHalfRect.maxX == left.maxX - 8)
+    #expect(rightHalfRect.minX - leftHalfRect.maxX == 8)
+
+    let leftThirdRect = Layout.snapped(to: left, leftThird, options: opts)
+    let rightTwoThirdsRect = Layout.snapped(to: left, Snap(side: .right, fractionIndex: 2), options: opts)
+    #expect(rightTwoThirdsRect.minX - leftThirdRect.maxX == 8)
+}
+
+@Test func windowGapSupportsDetectSnapCyclingAndCrossScreenCarry() {
+    let opts = LayoutOptions(gap: 12)
+    var window = CGRect(x: 300, y: 200, width: 900, height: 600)
+    var seen: [Snap?] = []
+    for _ in 0..<4 {
+        let placement = Layout.place(window: window, screens: both, direction: .left, options: opts)!
+        seen.append(placement.snap)
+        window = placement.frame
+        #expect(Layout.detectSnap(window: window, screen: left, options: opts) == placement.snap)
+    }
+    #expect(seen == [leftHalf, leftThird, leftTwoThirds, leftHalf])
+
+    // Carry snap across to right screen preserving gap
+    let moved = Layout.place(window: window, screens: both, direction: .right, options: opts)!
+    #expect(moved.snap == leftHalf)
+    #expect(moved.frame == Layout.snapped(to: right, leftHalf, options: opts))
+}
+
+@Test func maximizeRespectsApplyGapToMaximizeOption() {
+    let window = CGRect(x: 300, y: 200, width: 900, height: 600)
+    let withGap = Layout.maximize(window: window, screens: both, options: LayoutOptions(gap: 10, applyGapToMaximize: true))
+    #expect(withGap?.frame == CGRect(x: 10, y: 35, width: 1900, height: 1035))
+
+    let flush = Layout.maximize(window: window, screens: both, options: LayoutOptions(gap: 10, applyGapToMaximize: false))
+    #expect(flush?.frame == left)
+}
+
+@Test func widthCyclePresetsDriveSnapFractions() {
+    let quarters = LayoutOptions(fractions: WidthCyclePreset.halfQuarterThreeQuarters.fractions)
+    var window = CGRect(x: 300, y: 200, width: 900, height: 600)
+    var widths: [CGFloat] = []
+    for _ in 0..<3 {
+        let placement = Layout.place(window: window, screens: [left], direction: .left, options: quarters)!
+        widths.append(placement.frame.width)
+        window = placement.frame
+    }
+    #expect(widths == [960, 480, 1440])
+
+    let halfOnly = LayoutOptions(fractions: WidthCyclePreset.halfOnly.fractions)
+    let first = Layout.place(window: CGRect(x: 300, y: 200, width: 900, height: 600), screens: [left], direction: .left, options: halfOnly)!
+    let second = Layout.place(window: first.frame, screens: [left], direction: .left, options: halfOnly)!
+    #expect(first.frame.width == 960)
+    #expect(second.frame.width == 960)
+}
+
+@Test func snapEdgeFirstSnapsBeforeCrossingDisplays() {
+    let opts = LayoutOptions(crossingMode: .snapEdgeFirst)
+    let start = CGRect(x: 300, y: 200, width: 900, height: 600)
+
+    // 1st press right: snaps to right half of left display (stays on left display)
+    let step1 = Layout.place(window: start, screens: both, direction: .right, options: opts)!
+    #expect(step1.snap == rightHalf)
+    #expect(step1.frame == Layout.snapped(to: left, rightHalf, options: opts))
+
+    // 2nd press right: crosses onto right display, snapped to its left half
+    let step2 = Layout.place(window: step1.frame, screens: both, direction: .right, options: opts)!
+    #expect(step2.snap == leftHalf)
+    #expect(step2.frame == Layout.snapped(to: right, leftHalf, options: opts))
+
+    // 3rd press right: snaps to right half of right display
+    let step3 = Layout.place(window: step2.frame, screens: both, direction: .right, options: opts)!
+    #expect(step3.snap == rightHalf)
+    #expect(step3.frame == Layout.snapped(to: right, rightHalf, options: opts))
+
+    // 4th press right (outer edge): cycles to right 1/3 on right display
+    let step4 = Layout.place(window: step3.frame, screens: both, direction: .right, options: opts)!
+    #expect(step4.snap == Snap(side: .right, fractionIndex: 1))
+}
+
+@Test func preserveSnapFalseUsesProportionalCrossScreenMove() {
+    let opts = LayoutOptions(preserveSnapAcrossDisplays: false)
+    let snappedWindow = Layout.snapped(to: left, leftHalf)
+    let moved = Layout.place(window: snappedWindow, screens: both, direction: .right, options: opts)!
+    #expect(moved.snap == nil)
+    #expect(moved.frame == CGRect(x: 1920, y: 25, width: 864, height: 1050))
+}

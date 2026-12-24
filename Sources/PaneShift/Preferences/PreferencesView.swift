@@ -211,6 +211,9 @@ private struct ShortcutsTabView: View {
         VStack(spacing: 14) {
             DualMonitorHeroBanner(
                 windowGap: store.settings.windowGap,
+                applyGapToMaximize: store.settings.applyGapToMaximize,
+                widthCycle: store.settings.widthCycle,
+                screenAspects: store.connectedScreenAspects,
                 hoveredAction: hoveredAction
             )
 
@@ -380,8 +383,14 @@ private struct KeycapView: View {
 }
 
 private struct DualMonitorHeroBanner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let windowGap: Int
+    let applyGapToMaximize: Bool
+    let widthCycle: WidthCyclePreset
+    let screenAspects: [CGFloat]
     let hoveredAction: PaneAction?
+
+    private let monitorHeight: CGFloat = 104
 
     var body: some View {
         ZStack {
@@ -393,64 +402,76 @@ private struct DualMonitorHeroBanner: View {
                 )
 
             VStack(spacing: 6) {
-                // Fraction badges above left display
-                HStack(spacing: 24) {
-                    Spacer().frame(width: 58)
-                    fractionPill("1/3")
-                    fractionPill("2/3")
-                    Spacer()
+                HStack(spacing: 14) {
+                    ForEach(fractionLabels, id: \.self) { label in
+                        fractionPill(label)
+                    }
                 }
                 .padding(.top, 10)
 
                 HStack(spacing: 12) {
-                    monitorIllustration(showGuides: true, fillRightSplit: false)
-                    monitorIllustration(showGuides: false, fillRightSplit: true)
+                    ForEach(Array(screenAspects.enumerated()), id: \.offset) { index, aspect in
+                        monitorIllustration(
+                            index: index,
+                            total: screenAspects.count,
+                            width: min(176, max(126, monitorHeight * aspect))
+                        )
+                    }
                 }
                 .overlay {
-                    // Gliding cobalt window bridging the two displays
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(red: 0.25, green: 0.56, blue: 0.99), Color(red: 0.14, green: 0.42, blue: 0.93)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 96, height: 60)
-                            .overlay(alignment: .topLeading) {
-                                HStack(spacing: 3) {
-                                    Circle().fill(Color.white.opacity(0.75)).frame(width: 4, height: 4)
-                                    Circle().fill(Color.white.opacity(0.55)).frame(width: 4, height: 4)
-                                    Circle().fill(Color.white.opacity(0.55)).frame(width: 4, height: 4)
-                                }
-                                .padding(6)
-                            }
-                            .shadow(color: Color.accentColor.opacity(0.28), radius: 8, x: 0, y: 4)
-
-                        VStack(alignment: .leading, spacing: 5) {
-                            Capsule().fill(Color.accentColor.opacity(0.45)).frame(width: 34, height: 2)
-                            Capsule().fill(Color.accentColor.opacity(0.32)).frame(width: 24, height: 2)
-                            Capsule().fill(Color.accentColor.opacity(0.38)).frame(width: 38, height: 2)
-                            Capsule().fill(Color.accentColor.opacity(0.24)).frame(width: 18, height: 2)
-                        }
+                    if hoveredAction == nil {
+                        glidingPaneOverlay
                     }
-                    .offset(x: glideOffset, y: -6)
-                    .animation(.easeInOut(duration: 0.2), value: hoveredAction)
                 }
                 .padding(.bottom, 12)
             }
         }
         .frame(height: 186)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hoveredAction)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: windowGap)
     }
 
-    private var glideOffset: CGFloat {
-        switch hoveredAction {
-        case .moveLeft, .moveLeftMaximize: return -34
-        case .moveRight, .moveRightMaximize: return 34
-        case .maximize: return 0
-        case nil: return -6
+    private var fractionLabels: [String] {
+        switch widthCycle {
+        case .halfThirdTwoThirds: return ["1/2", "1/3", "2/3"]
+        case .halfTwoThirdsThird: return ["1/2", "2/3", "1/3"]
+        case .halfQuarterThreeQuarters: return ["1/2", "1/4", "3/4"]
+        case .halfOnly: return ["1/2"]
         }
+    }
+
+    private var glidingPaneOverlay: some View {
+        HStack(spacing: 6) {
+            cobaltWindow(width: 96, height: 60)
+            VStack(alignment: .leading, spacing: 5) {
+                Capsule().fill(Color.accentColor.opacity(0.45)).frame(width: 34, height: 2)
+                Capsule().fill(Color.accentColor.opacity(0.32)).frame(width: 24, height: 2)
+                Capsule().fill(Color.accentColor.opacity(0.38)).frame(width: 38, height: 2)
+                Capsule().fill(Color.accentColor.opacity(0.24)).frame(width: 18, height: 2)
+            }
+        }
+        .offset(x: -6, y: -6)
+    }
+
+    private func cobaltWindow(width: CGFloat? = nil, height: CGFloat? = nil) -> some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [Color(red: 0.25, green: 0.56, blue: 0.99), Color(red: 0.14, green: 0.42, blue: 0.93)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .frame(width: width, height: height)
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 3) {
+                    Circle().fill(Color.white.opacity(0.78)).frame(width: 4, height: 4)
+                    Circle().fill(Color.white.opacity(0.58)).frame(width: 4, height: 4)
+                    Circle().fill(Color.white.opacity(0.58)).frame(width: 4, height: 4)
+                }
+                .padding(5)
+            }
+            .shadow(color: Color.accentColor.opacity(0.26), radius: 6, x: 0, y: 3)
     }
 
     private func fractionPill(_ text: String) -> some View {
@@ -462,8 +483,12 @@ private struct DualMonitorHeroBanner: View {
             .background(Capsule().fill(Color.accentColor.opacity(0.14)))
     }
 
-    private func monitorIllustration(showGuides: Bool, fillRightSplit: Bool) -> some View {
-        let inset = CGFloat(max(4, min(10, 4 + windowGap / 3)))
+    private func monitorIllustration(index: Int, total: Int, width: CGFloat) -> some View {
+        let previewGap = CGFloat(windowGap) * 0.5
+        let basePad: CGFloat = 3 + previewGap
+        let isLeftMost = index == 0
+        let isRightMost = index == total - 1
+
         return VStack(spacing: 0) {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -473,35 +498,79 @@ private struct DualMonitorHeroBanner: View {
                             .stroke(Color(nsColor: .labelColor).opacity(0.85), lineWidth: 3)
                     )
 
-                if showGuides {
-                    HStack(spacing: inset / 2) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.accentColor.opacity(0.08))
-                            .overlay(fractionPill("1/2"))
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.accentColor.opacity(0.05))
-                    }
-                    .padding(inset + 2)
-                } else if fillRightSplit {
-                    HStack(spacing: inset / 2) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.accentColor.opacity(0.08))
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.accentColor.opacity(0.06))
-                            .frame(width: 48)
-                    }
-                    .padding(inset + 2)
+                // Background split guide tiles reflecting live Window Gap
+                HStack(spacing: max(2, previewGap)) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.accentColor.opacity(0.08))
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.accentColor.opacity(0.05))
                 }
-            }
-            .frame(width: 176, height: 108)
+                .padding(basePad)
 
-            // Minimal monitor stand
+                // Live hovered shortcut preview
+                previewOverlay(
+                    isLeftMost: isLeftMost,
+                    isRightMost: isRightMost,
+                    snapPad: basePad,
+                    maxPad: applyGapToMaximize ? basePad : 3
+                )
+            }
+            .frame(width: width, height: monitorHeight)
+
             Rectangle()
                 .fill(Color(nsColor: .separatorColor))
-                .frame(width: 28, height: 14)
+                .frame(width: 26, height: 13)
             RoundedRectangle(cornerRadius: 2)
                 .fill(Color(nsColor: .separatorColor).opacity(0.85))
-                .frame(width: 58, height: 4)
+                .frame(width: 54, height: 4)
+        }
+    }
+
+    @ViewBuilder
+    private func previewOverlay(
+        isLeftMost: Bool,
+        isRightMost: Bool,
+        snapPad: CGFloat,
+        maxPad: CGFloat
+    ) -> some View {
+        switch hoveredAction {
+        case .moveLeft where isLeftMost:
+            HStack(spacing: 0) {
+                cobaltWindow()
+                Spacer(minLength: 0)
+            }
+            .padding(snapPad)
+            .mask(HStack(spacing: 0) { Rectangle(); Color.clear })
+            .overlay(alignment: .leading) {
+                GeometryReader { geo in
+                    let usable = max(1, geo.size.width - snapPad * 2)
+                    cobaltWindow(width: usable * 0.5, height: max(1, geo.size.height - snapPad * 2))
+                        .offset(x: snapPad, y: snapPad)
+                }
+            }
+
+        case .moveRight where isRightMost:
+            GeometryReader { geo in
+                let usable = max(1, geo.size.width - snapPad * 2)
+                let w = usable * 0.5
+                cobaltWindow(width: w, height: max(1, geo.size.height - snapPad * 2))
+                    .offset(x: geo.size.width - snapPad - w, y: snapPad)
+            }
+
+        case .maximize where isLeftMost:
+            cobaltWindow()
+                .padding(maxPad)
+
+        case .moveLeftMaximize where isLeftMost:
+            cobaltWindow()
+                .padding(maxPad)
+
+        case .moveRightMaximize where isRightMost:
+            cobaltWindow()
+                .padding(maxPad)
+
+        default:
+            EmptyView()
         }
     }
 }
@@ -620,6 +689,10 @@ private struct BehaviorTabView: View {
 private struct GeneralTabView: View {
     @ObservedObject var store: PreferencesStore
     @State private var copiedBuildInfo = false
+    @State private var copiedLogCommand = false
+
+    private static let diagnosticLogCommand =
+        "log stream --info --predicate 'subsystem == \"local.alexwait.PaneShift\"'"
 
     var body: some View {
         VStack(spacing: 14) {
@@ -641,15 +714,27 @@ private struct GeneralTabView: View {
                             .textSelection(.enabled)
                     }
                     Spacer()
-                    Button(copiedBuildInfo ? "Copied" : "Copy Build Info") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(BuildInfo.displayString, forType: .string)
-                        copiedBuildInfo = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            copiedBuildInfo = false
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Button(copiedBuildInfo ? "Copied" : "Copy Build Info") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(BuildInfo.displayString, forType: .string)
+                            copiedBuildInfo = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                copiedBuildInfo = false
+                            }
                         }
+                        .controlSize(.small)
+
+                        Button(copiedLogCommand ? "Copied Log Cmd" : "Copy Log Command") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(Self.diagnosticLogCommand, forType: .string)
+                            copiedLogCommand = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                copiedLogCommand = false
+                            }
+                        }
+                        .controlSize(.small)
                     }
-                    .controlSize(.small)
                 }
                 .padding(14)
             }

@@ -30,6 +30,11 @@ final class PreferencesStore: ObservableObject {
     private let storageKey: String
     private let mover: WindowMover
     private var keyMonitor: Any?
+    private var statusTimer: Timer?
+    private var appActiveObserver: NSObjectProtocol?
+    private var screenObserver: NSObjectProtocol?
+
+    @Published var connectedScreenAspects: [CGFloat] = [16.0 / 10.0, 16.0 / 10.0]
 
     init(
         mover: WindowMover,
@@ -40,12 +45,83 @@ final class PreferencesStore: ObservableObject {
         self.userDefaults = userDefaults
         self.storageKey = storageKey
         self.settings = PaneShiftSettings.load(from: userDefaults, key: storageKey)
+        refreshScreenLayout()
         refreshSystemStatus()
     }
 
     deinit {
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
+        }
+        statusTimer?.invalidate()
+        if let appActiveObserver {
+            NotificationCenter.default.removeObserver(appActiveObserver)
+        }
+        if let screenObserver {
+            NotificationCenter.default.removeObserver(screenObserver)
+        }
+    }
+
+    func startStatusPolling() {
+        refreshScreenLayout()
+        refreshSystemStatus()
+
+        if statusTimer == nil {
+            statusTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshSystemStatus()
+                }
+            }
+        }
+        if appActiveObserver == nil {
+            appActiveObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshSystemStatus()
+                    self?.refreshScreenLayout()
+                }
+            }
+        }
+        if screenObserver == nil {
+            screenObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didChangeScreenParametersNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshScreenLayout()
+                }
+            }
+        }
+    }
+
+    func stopStatusPolling() {
+        statusTimer?.invalidate()
+        statusTimer = nil
+        if let appActiveObserver {
+            NotificationCenter.default.removeObserver(appActiveObserver)
+            self.appActiveObserver = nil
+        }
+        if let screenObserver {
+            NotificationCenter.default.removeObserver(screenObserver)
+            self.screenObserver = nil
+        }
+    }
+
+    func refreshScreenLayout() {
+        let sorted = WindowInspector.screenMetrics()
+            .sorted { ($0.fullFrame.minX, $0.fullFrame.minY) < ($1.fullFrame.minX, $1.fullFrame.minY) }
+        if sorted.count >= 2 {
+            connectedScreenAspects = sorted.prefix(3).map { screen in
+                let raw = screen.fullFrame.width / max(1, screen.fullFrame.height)
+                return min(max(raw, 1.2), 2.2)
+            }
+        } else {
+            // Single-display MacBooks still get the iconic 2-display multi-monitor flow illustration
+            connectedScreenAspects = [16.0 / 10.0, 16.0 / 10.0]
         }
     }
 
