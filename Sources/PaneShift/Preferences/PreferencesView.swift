@@ -209,13 +209,7 @@ private struct ShortcutsTabView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            DualMonitorHeroBanner(
-                windowGap: store.settings.windowGap,
-                applyGapToMaximize: store.settings.applyGapToMaximize,
-                widthCycle: store.settings.widthCycle,
-                screenAspects: store.connectedScreenAspects,
-                hoveredAction: hoveredAction
-            )
+            DualMonitorHeroBanner(store: store)
 
             InsetGroupCard {
                 ForEach(Array(PaneAction.allCases.enumerated()), id: \.element.id) { index, action in
@@ -384,13 +378,11 @@ private struct KeycapView: View {
 
 private struct DualMonitorHeroBanner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let windowGap: Int
-    let applyGapToMaximize: Bool
-    let widthCycle: WidthCyclePreset
-    let screenAspects: [CGFloat]
-    let hoveredAction: PaneAction?
+    @ObservedObject var store: PreferencesStore
 
-    private let monitorHeight: CGFloat = 104
+    private let monitorHeight: CGFloat = 100
+    private let monitorSpacing: CGFloat = 14
+    private let bezelInset: CGFloat = 3
 
     var body: some View {
         ZStack {
@@ -401,38 +393,65 @@ private struct DualMonitorHeroBanner: View {
                         .stroke(Color(nsColor: .separatorColor).opacity(0.7), lineWidth: 0.75)
                 )
 
-            VStack(spacing: 6) {
-                HStack(spacing: 14) {
-                    ForEach(fractionLabels, id: \.self) { label in
-                        fractionPill(label)
+            VStack(spacing: 7) {
+                // Clickable width-cycle pills reflecting live active snap fraction
+                HStack(spacing: 10) {
+                    ForEach(Array(fractionLabels.enumerated()), id: \.offset) { idx, label in
+                        let isActive = store.demoActiveSnap?.fractionIndex == idx
+                        Button {
+                            store.applyDemoFractionIndex(idx)
+                        } label: {
+                            Text(label)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(isActive ? .white : Color.accentColor)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 2.5)
+                                .background(
+                                    Capsule().fill(isActive ? Color.accentColor : Color.accentColor.opacity(0.14))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("Click to preview \(label) width")
                     }
                 }
-                .padding(.top, 10)
+                .padding(.top, 9)
 
-                HStack(spacing: 12) {
-                    ForEach(Array(screenAspects.enumerated()), id: \.offset) { index, aspect in
-                        monitorIllustration(
-                            index: index,
-                            total: screenAspects.count,
-                            width: min(176, max(126, monitorHeight * aspect))
-                        )
+                // Unified multi-monitor stage so the blue demo window glides continuously across displays
+                monitorStage
+
+                // Live interactive hint / action feedback strip
+                HStack(spacing: 6) {
+                    if let feedback = store.demoLastFeedback {
+                        Text(feedback)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.primary)
+                        Button("Reset") {
+                            store.resetDemoWindowPosition()
+                        }
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(promptHint)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
                     }
                 }
-                .overlay {
-                    if hoveredAction == nil {
-                        glidingPaneOverlay
-                    }
-                }
-                .padding(.bottom, 12)
+                .padding(.bottom, 8)
             }
         }
-        .frame(height: 186)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hoveredAction)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: windowGap)
+        .frame(height: 188)
+    }
+
+    private var promptHint: String {
+        let left = store.settings.combo(for: .moveLeft)?.compactLabel ?? "⌥⌘←"
+        let right = store.settings.combo(for: .moveRight)?.compactLabel ?? "⌥⌘→"
+        let maxKey = store.settings.combo(for: .maximize)?.compactLabel ?? "⌥⌘F"
+        return "Interactive demo — press \(left), \(right), or \(maxKey) right here to test"
     }
 
     private var fractionLabels: [String] {
-        switch widthCycle {
+        switch store.settings.widthCycle {
         case .halfThirdTwoThirds: return ["1/2", "1/3", "2/3"]
         case .halfTwoThirdsThird: return ["1/2", "2/3", "1/3"]
         case .halfQuarterThreeQuarters: return ["1/2", "1/4", "3/4"]
@@ -440,138 +459,128 @@ private struct DualMonitorHeroBanner: View {
         }
     }
 
-    private var glidingPaneOverlay: some View {
-        HStack(spacing: 6) {
-            cobaltWindow(width: 96, height: 60)
-            VStack(alignment: .leading, spacing: 5) {
-                Capsule().fill(Color.accentColor.opacity(0.45)).frame(width: 34, height: 2)
-                Capsule().fill(Color.accentColor.opacity(0.32)).frame(width: 24, height: 2)
-                Capsule().fill(Color.accentColor.opacity(0.38)).frame(width: 38, height: 2)
-                Capsule().fill(Color.accentColor.opacity(0.24)).frame(width: 18, height: 2)
-            }
-        }
-        .offset(x: -6, y: -6)
-    }
+    private var monitorStage: some View {
+        let specs = monitorVisualSpecs
+        let totalWidth = specs.last.map { $0.outerRect.maxX } ?? 340
+        let demoRect = mappedVisualRect(for: store.demoWindowFrame, specs: specs)
 
-    private func cobaltWindow(width: CGFloat? = nil, height: CGFloat? = nil) -> some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [Color(red: 0.25, green: 0.56, blue: 0.99), Color(red: 0.14, green: 0.42, blue: 0.93)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+        return ZStack(alignment: .topLeading) {
+            // Monitor frames + stands
+            ForEach(specs, id: \.index) { spec in
+                monitorFrame(spec: spec)
+                    .offset(x: spec.outerRect.minX, y: spec.outerRect.minY)
+            }
+
+            // Continuous spring-animated blue demo window moving across all displays
+            cobaltDemoWindow(size: demoRect.size)
+                .offset(x: demoRect.minX, y: demoRect.minY)
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80),
+                    value: demoRect
                 )
-            )
-            .frame(width: width, height: height)
-            .overlay(alignment: .topLeading) {
-                HStack(spacing: 3) {
-                    Circle().fill(Color.white.opacity(0.78)).frame(width: 4, height: 4)
-                    Circle().fill(Color.white.opacity(0.58)).frame(width: 4, height: 4)
-                    Circle().fill(Color.white.opacity(0.58)).frame(width: 4, height: 4)
-                }
-                .padding(5)
-            }
-            .shadow(color: Color.accentColor.opacity(0.26), radius: 6, x: 0, y: 3)
+        }
+        .frame(width: totalWidth, height: monitorHeight + 17, alignment: .topLeading)
     }
 
-    private func fractionPill(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundColor(Color.accentColor)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+    private struct MonitorVisualSpec {
+        let index: Int
+        let virtualRect: CGRect
+        let outerRect: CGRect
+        let innerRect: CGRect
     }
 
-    private func monitorIllustration(index: Int, total: Int, width: CGFloat) -> some View {
-        let previewGap = CGFloat(windowGap) * 0.5
-        let basePad: CGFloat = 3 + previewGap
-        let isLeftMost = index == 0
-        let isRightMost = index == total - 1
+    private var monitorVisualSpecs: [MonitorVisualSpec] {
+        let screens = store.demoScreens
+        let aspects = store.connectedScreenAspects
+        let count = max(screens.count, aspects.count)
+        let maxSingleWidth: CGFloat = count >= 3 ? 168 : 186
 
+        var cursorX: CGFloat = 0
+        var result: [MonitorVisualSpec] = []
+        for i in 0..<count {
+            let aspect = aspects.indices.contains(i) ? aspects[i] : 1.6
+            let w = min(maxSingleWidth, max(124, (monitorHeight * aspect).rounded()))
+            let outer = CGRect(x: cursorX, y: 0, width: w, height: monitorHeight)
+            let inner = outer.insetBy(dx: bezelInset, dy: bezelInset)
+            let virtual = screens.indices.contains(i)
+                ? screens[i]
+                : CGRect(x: CGFloat(i) * 1600, y: 0, width: 1600, height: 1000)
+            result.append(MonitorVisualSpec(index: i, virtualRect: virtual, outerRect: outer, innerRect: inner))
+            cursorX += w + monitorSpacing
+        }
+        return result
+    }
+
+    private func mappedVisualRect(for virtualFrame: CGRect, specs: [MonitorVisualSpec]) -> CGRect {
+        guard !specs.isEmpty else {
+            return CGRect(x: 40, y: 20, width: 88, height: 56)
+        }
+        let centre = CGPoint(x: virtualFrame.midX, y: virtualFrame.midY)
+        let host = specs.first(where: { $0.virtualRect.contains(centre) }) ?? specs[0]
+        let scaleX = host.innerRect.width / max(1, host.virtualRect.width)
+        let scaleY = host.innerRect.height / max(1, host.virtualRect.height)
+
+        let x = host.innerRect.minX + (virtualFrame.minX - host.virtualRect.minX) * scaleX
+        let y = host.innerRect.minY + (virtualFrame.minY - host.virtualRect.minY) * scaleY
+        let w = max(18, virtualFrame.width * scaleX)
+        let h = max(16, virtualFrame.height * scaleY)
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    private func monitorFrame(spec: MonitorVisualSpec) -> some View {
+        let previewGap = max(2, CGFloat(store.settings.windowGap) * 0.45)
         return VStack(spacing: 0) {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(Color(nsColor: .textBackgroundColor))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(Color(nsColor: .labelColor).opacity(0.85), lineWidth: 3)
+                            .stroke(Color(nsColor: .labelColor).opacity(0.82), lineWidth: 3)
                     )
 
-                // Background split guide tiles reflecting live Window Gap
-                HStack(spacing: max(2, previewGap)) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.accentColor.opacity(0.08))
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.accentColor.opacity(0.05))
+                // Subtle split guide slots reflecting live Window Gap
+                HStack(spacing: previewGap) {
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(Color.accentColor.opacity(0.06))
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(Color.accentColor.opacity(0.04))
                 }
-                .padding(basePad)
-
-                // Live hovered shortcut preview
-                previewOverlay(
-                    isLeftMost: isLeftMost,
-                    isRightMost: isRightMost,
-                    snapPad: basePad,
-                    maxPad: applyGapToMaximize ? basePad : 3
-                )
+                .padding(bezelInset + previewGap * 0.85)
             }
-            .frame(width: width, height: monitorHeight)
+            .frame(width: spec.outerRect.width, height: spec.outerRect.height)
 
             Rectangle()
                 .fill(Color(nsColor: .separatorColor))
-                .frame(width: 26, height: 13)
+                .frame(width: 24, height: 13)
             RoundedRectangle(cornerRadius: 2)
                 .fill(Color(nsColor: .separatorColor).opacity(0.85))
-                .frame(width: 54, height: 4)
+                .frame(width: 52, height: 4)
         }
     }
 
-    @ViewBuilder
-    private func previewOverlay(
-        isLeftMost: Bool,
-        isRightMost: Bool,
-        snapPad: CGFloat,
-        maxPad: CGFloat
-    ) -> some View {
-        switch hoveredAction {
-        case .moveLeft where isLeftMost:
-            HStack(spacing: 0) {
-                cobaltWindow()
-                Spacer(minLength: 0)
-            }
-            .padding(snapPad)
-            .mask(HStack(spacing: 0) { Rectangle(); Color.clear })
-            .overlay(alignment: .leading) {
-                GeometryReader { geo in
-                    let usable = max(1, geo.size.width - snapPad * 2)
-                    cobaltWindow(width: usable * 0.5, height: max(1, geo.size.height - snapPad * 2))
-                        .offset(x: snapPad, y: snapPad)
+    private func cobaltDemoWindow(size: CGSize) -> some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [Color(red: 0.26, green: 0.57, blue: 1.0), Color(red: 0.14, green: 0.42, blue: 0.93)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 3) {
+                    Circle().fill(Color.white.opacity(0.82)).frame(width: 3.8, height: 3.8)
+                    Circle().fill(Color.white.opacity(0.60)).frame(width: 3.8, height: 3.8)
+                    Circle().fill(Color.white.opacity(0.60)).frame(width: 3.8, height: 3.8)
                 }
+                .padding(4.5)
             }
-
-        case .moveRight where isRightMost:
-            GeometryReader { geo in
-                let usable = max(1, geo.size.width - snapPad * 2)
-                let w = usable * 0.5
-                cobaltWindow(width: w, height: max(1, geo.size.height - snapPad * 2))
-                    .offset(x: geo.size.width - snapPad - w, y: snapPad)
-            }
-
-        case .maximize where isLeftMost:
-            cobaltWindow()
-                .padding(maxPad)
-
-        case .moveLeftMaximize where isLeftMost:
-            cobaltWindow()
-                .padding(maxPad)
-
-        case .moveRightMaximize where isRightMost:
-            cobaltWindow()
-                .padding(maxPad)
-
-        default:
-            EmptyView()
-        }
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .stroke(Color.white.opacity(0.28), lineWidth: 0.75)
+            )
+            .shadow(color: Color.accentColor.opacity(0.32), radius: 7, x: 0, y: 3)
     }
 }
 

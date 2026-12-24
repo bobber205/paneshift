@@ -57,13 +57,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func reregisterHotKeys(using settings: PaneShiftSettings) {
-        let errors = hotKeys.reregister(settings: settings) { [mover] action in
+        let errors = hotKeys.reregister(settings: settings) { [weak self] action in
+            guard let self else { return }
+            if self.preferencesWindowController.isVisibleAndActive {
+                self.preferencesStore.applyDemoAction(action)
+                return
+            }
             switch action {
-            case .moveLeft: mover.move(.left)
-            case .moveRight: mover.move(.right)
-            case .maximize: mover.maximize()
-            case .moveLeftMaximize: mover.maximize(.left)
-            case .moveRightMaximize: mover.maximize(.right)
+            case .moveLeft: self.mover.move(.left)
+            case .moveRight: self.mover.move(.right)
+            case .maximize: self.mover.maximize()
+            case .moveLeftMaximize: self.mover.maximize(.left)
+            case .moveRightMaximize: self.mover.maximize(.right)
             }
         }
         preferencesStore.registrationErrors = errors

@@ -25,6 +25,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
+    var isVisibleAndActive: Bool {
+        guard let window else { return false }
+        return NSApp.isActive && window.isVisible && window.isKeyWindow
+    }
+
     func showAndActivate() {
         store.startStatusPolling()
         guard let window else { return }

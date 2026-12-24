@@ -10,6 +10,7 @@ final class PreferencesStore: ObservableObject {
         didSet {
             guard settings != oldValue else { return }
             settings.save(to: userDefaults, key: storageKey)
+            syncDemoToSettingsChange(old: oldValue, new: settings)
             onSettingsChanged?(settings)
         }
     }
@@ -35,6 +36,17 @@ final class PreferencesStore: ObservableObject {
     private var screenObserver: NSObjectProtocol?
 
     @Published var connectedScreenAspects: [CGFloat] = [16.0 / 10.0, 16.0 / 10.0]
+
+    // Interactive demo sandbox state (driven by the real WindowGeometry.Layout engine)
+    @Published var demoScreens: [CGRect] = []
+    @Published var demoWindowFrame: CGRect = .zero
+    @Published var demoActiveSnap: Snap?
+    @Published var demoLastFeedback: String?
+    private var demoPreMaximizeFrame: CGRect?
+    private var demoIsMaximized: Bool = false
+
+    private static let demoScreenHeight: CGFloat = 1000
+    private static let demoGapScale: CGFloat = 4.5
 
     init(
         mover: WindowMover,
@@ -114,15 +126,216 @@ final class PreferencesStore: ObservableObject {
     func refreshScreenLayout() {
         let sorted = WindowInspector.screenMetrics()
             .sorted { ($0.fullFrame.minX, $0.fullFrame.minY) < ($1.fullFrame.minX, $1.fullFrame.minY) }
+        let newAspects: [CGFloat]
         if sorted.count >= 2 {
-            connectedScreenAspects = sorted.prefix(3).map { screen in
+            newAspects = sorted.prefix(3).map { screen in
                 let raw = screen.fullFrame.width / max(1, screen.fullFrame.height)
                 return min(max(raw, 1.2), 2.2)
             }
         } else {
             // Single-display MacBooks still get the iconic 2-display multi-monitor flow illustration
-            connectedScreenAspects = [16.0 / 10.0, 16.0 / 10.0]
+            newAspects = [16.0 / 10.0, 16.0 / 10.0]
         }
+
+        if newAspects != connectedScreenAspects || demoScreens.isEmpty {
+            connectedScreenAspects = newAspects
+            rebuildDemoScreens()
+        }
+    }
+
+    // MARK: - Interactive Demo Window (uses real WindowGeometry.Layout)
+
+    private func demoLayoutOptions(for currentSettings: PaneShiftSettings? = nil) -> LayoutOptions {
+        let s = currentSettings ?? settings
+        return LayoutOptions(
+            gap: CGFloat(s.windowGap) * Self.demoGapScale,
+            fractions: s.widthCycle.fractions,
+            crossingMode: s.crossingMode,
+            preserveSnapAcrossDisplays: s.preserveSnapAcrossDisplays,
+            applyGapToMaximize: s.applyGapToMaximize
+        )
+    }
+
+    private func rebuildDemoScreens() {
+        var x: CGFloat = 0
+        var rects: [CGRect] = []
+        for aspect in connectedScreenAspects {
+            let w = (Self.demoScreenHeight * aspect).rounded()
+            rects.append(CGRect(x: x, y: 0, width: w, height: Self.demoScreenHeight))
+            x += w
+        }
+        demoScreens = rects
+        resetDemoWindowPosition()
+    }
+
+    func resetDemoWindowPosition() {
+        guard let first = demoScreens.first else { return }
+        let w = (first.width * 0.56).rounded()
+        let h = (first.height * 0.58).rounded()
+        demoWindowFrame = CGRect(
+            x: first.minX + ((first.width - w) / 2).rounded(),
+            y: first.minY + ((first.height - h) / 2).rounded(),
+            width: w,
+            height: h
+        )
+        demoActiveSnap = nil
+        demoPreMaximizeFrame = nil
+        demoIsMaximized = false
+        demoLastFeedback = nil
+    }
+
+    func applyDemoAction(_ action: PaneAction) {
+        if demoScreens.isEmpty { rebuildDemoScreens() }
+        guard !demoScreens.isEmpty else { return }
+
+        let options = demoLayoutOptions()
+        let placement: Placement?
+        switch action {
+        case .moveLeft:
+            demoIsMaximized = false
+            demoPreMaximizeFrame = nil
+            placement = Layout.place(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                direction: .left,
+                lastSnap: demoActiveSnap,
+                options: options
+            )
+        case .moveRight:
+            demoIsMaximized = false
+            demoPreMaximizeFrame = nil
+            placement = Layout.place(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                direction: .right,
+                lastSnap: demoActiveSnap,
+                options: options
+            )
+        case .maximize:
+            if let maxPlacement = Layout.maximize(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                direction: nil,
+                options: options
+            ) {
+                if settings.maximizeRestoresPreviousFrame,
+                   demoIsMaximized,
+                   let previous = demoPreMaximizeFrame
+                {
+                    demoPreMaximizeFrame = nil
+                    demoIsMaximized = false
+                    placement = Placement(frame: previous, snap: nil)
+                } else {
+                    demoPreMaximizeFrame = demoWindowFrame
+                    demoIsMaximized = true
+                    placement = maxPlacement
+                }
+            } else {
+                placement = nil
+            }
+        case .moveLeftMaximize:
+            demoPreMaximizeFrame = nil
+            demoIsMaximized = true
+            placement = Layout.maximize(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                direction: .left,
+                options: options
+            )
+        case .moveRightMaximize:
+            demoPreMaximizeFrame = nil
+            demoIsMaximized = true
+            placement = Layout.maximize(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                direction: .right,
+                options: options
+            )
+        }
+
+        guard let placement else { return }
+        demoWindowFrame = placement.frame
+        demoActiveSnap = placement.snap
+        demoLastFeedback = demoFeedbackText(for: action, placement: placement)
+    }
+
+    func applyDemoFractionIndex(_ index: Int) {
+        if demoScreens.isEmpty { rebuildDemoScreens() }
+        guard !demoScreens.isEmpty else { return }
+        let fractions = settings.widthCycle.fractions
+        guard fractions.indices.contains(index) else { return }
+
+        let side = demoActiveSnap?.side ?? .left
+        let screenIdx = currentDemoScreenIndex() ?? 0
+        let screen = demoScreens[screenIdx]
+        let snap = Snap(side: side, fractionIndex: index)
+        demoIsMaximized = false
+        demoPreMaximizeFrame = nil
+        demoActiveSnap = snap
+        demoWindowFrame = Layout.snapped(to: screen, snap, options: demoLayoutOptions())
+        let sideName = side == .left ? "Left" : "Right"
+        let fracLabel = Self.fractionLabel(for: fractions[index])
+        demoLastFeedback = "Display \(screenIdx + 1) · \(sideName) \(fracLabel)"
+    }
+
+    private func syncDemoToSettingsChange(old: PaneShiftSettings, new: PaneShiftSettings) {
+        guard !demoScreens.isEmpty else { return }
+        guard old.windowGap != new.windowGap
+            || old.widthCycle != new.widthCycle
+            || old.applyGapToMaximize != new.applyGapToMaximize
+        else { return }
+
+        let options = demoLayoutOptions(for: new)
+        let screenIdx = currentDemoScreenIndex() ?? 0
+        let screen = demoScreens[screenIdx]
+
+        if let snap = demoActiveSnap {
+            let clamped = Snap(
+                side: snap.side,
+                fractionIndex: min(snap.fractionIndex, max(0, options.fractions.count - 1))
+            )
+            demoActiveSnap = clamped
+            demoWindowFrame = Layout.snapped(to: screen, clamped, options: options)
+        } else if demoIsMaximized {
+            demoWindowFrame = Layout.maximizedFrame(for: screen, options: options)
+        }
+    }
+
+    private func currentDemoScreenIndex() -> Int? {
+        let centre = CGPoint(x: demoWindowFrame.midX, y: demoWindowFrame.midY)
+        if let idx = demoScreens.firstIndex(where: { $0.contains(centre) }) {
+            return idx
+        }
+        return demoScreens.indices.first
+    }
+
+    private func demoFeedbackText(for action: PaneAction, placement: Placement) -> String {
+        let combo = settings.combo(for: action)?.compactLabel ?? action.title
+        let centre = CGPoint(x: placement.frame.midX, y: placement.frame.midY)
+        let displayNum = (demoScreens.firstIndex(where: { $0.contains(centre) }) ?? 0) + 1
+
+        if let snap = placement.snap {
+            let sideName = snap.side == .left ? "Left" : "Right"
+            let fractions = settings.widthCycle.fractions
+            let frac = fractions.indices.contains(snap.fractionIndex) ? fractions[snap.fractionIndex] : 0.5
+            return "\(combo) · Display \(displayNum) · \(sideName) \(Self.fractionLabel(for: frac))"
+        }
+        if demoIsMaximized {
+            return "\(combo) · Display \(displayNum) · Maximized"
+        }
+        if action == .maximize {
+            return "\(combo) · Display \(displayNum) · Restored"
+        }
+        return "\(combo) · Display \(displayNum)"
+    }
+
+    private static func fractionLabel(for value: CGFloat) -> String {
+        if abs(value - 0.5) < 0.02 { return "1/2" }
+        if abs(value - 1.0 / 3.0) < 0.02 { return "1/3" }
+        if abs(value - 2.0 / 3.0) < 0.02 { return "2/3" }
+        if abs(value - 0.25) < 0.02 { return "1/4" }
+        if abs(value - 0.75) < 0.02 { return "3/4" }
+        return "\(Int((value * 100).rounded()))%"
     }
 
     func resetDefaults() {
