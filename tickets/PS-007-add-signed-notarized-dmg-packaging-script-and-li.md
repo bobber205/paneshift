@@ -1,12 +1,12 @@
 ---
 id: PS-007
 type: task
-title: Add Signed & Notarized DMG Packaging Script and Lightweight Update Check
+title: Spike and Build Mac App Store Sandboxed WindowMover Backend (Shortcuts Bridge)
 feature: release-and-distribution
 parent:
 status: todo
-model: Gemini 4 Helium (Medium)
-touches: [build.sh, scripts/, Sources/PaneShift/]
+model: Gemini 4 Neon (Low)
+touches: [Sources/PaneShift/WindowMover.swift, Sources/PaneShift/SandboxBridge/, Sources/WindowGeometry/]
 owner:
 branch:
 pr:
@@ -15,17 +15,21 @@ created: 2026-12-23
 updated: 2026-12-23
 ---
 ## Why
-As documented in `docs/GTM.md`, new `AXUIElement` window managers cannot ship in the Mac App Store sandbox — direct distribution via a Developer ID–signed and notarized `.dmg` is the launch channel. Users paying $3.99–$4.99 also expect effortless Gatekeeper-clean installation and update checks.
+PaneShift will ship **exclusively on the Mac App Store** ($1.99–$2.99 once, zero external updaters or installers). Because Apple mandates `com.apple.security.app-sandbox = true` and the macOS Sandbox blocks cross-app `AXUIElement` calls, we must first prove and build a 100% sandbox-compliant window-moving backend (such as driving macOS's built-in Shortcuts actions `Find Windows`, `Move Window`, and `Resize Window` via Apple Events, as proven by *941 Tiles*).
 
 ## What
-- Add `scripts/package-dmg.sh` to build universal/arm64 release binary, sign with Developer ID Application certificate (when available, falling back to local signing for dev), submit to Apple `notarytool`, staple ticket, and package a clean styled `dist/PaneShift.dmg`.
-- Add a lightweight, zero-dependency update check in `General` tab (queries GitHub Releases / `version.json` on click or optional daily check) that notifies the user when a newer version is available.
-- Ensure version bumping (`CFBundleShortVersionString` / `CFBundleVersion`) is driven from a single source of truth before tagging releases.
+- Prototype and benchmark a sandboxed `WindowMover` execution backend running with `com.apple.security.app-sandbox = true`:
+  - Read active/frontmost window bounds and screen coordinates without `AXUIElement` (via `CGWindowListCopyWindowInfo` or Shortcuts `Find Windows`).
+  - Execute calculated `WindowGeometry.Layout` frames via Apple's built-in Shortcuts engine (`Move Window` / `Resize Window` over Apple Events / `com.apple.security.temporary-exception.apple-events` for `com.apple.shortcuts.events`).
+  - Measure real-world latency (ms), test multi-monitor coordinate spaces (negative X/Y secondary displays, mixed Retina scaling), and test fullscreen window detection.
+- Bundle or generate the minimal helper `.shortcut` file(s) with one-click setup flow for first launch.
+- Abstract `WindowMovingBackend` protocol so `WindowGeometry` stays 100% pure and testable.
 
 ## Acceptance criteria
-- [ ] `scripts/package-dmg.sh` produces a clean `PaneShift.dmg` with `AppIcon.icns` and Applications symlink.
-- [ ] Supports Developer ID signing + `xcrun notarytool` notarization + stapling via environment/keychain profile.
-- [ ] `Check for Updates…` button in `General` tab compares current bundle version against latest release cleanly with zero telemetry.
+- [ ] Sandboxed build (`com.apple.security.app-sandbox = true`) moves and snaps windows across multiple displays and cycles `½ → ⅓ → ⅔` without using `AXUIElement` or Accessibility entitlements.
+- [ ] Latency and multi-monitor behavior (mixed DPI, negative origin screens, fullscreen skip) are measured and documented in the ticket notes.
+- [ ] One-click first-run Shortcut installation & Automation permission check works cleanly on a clean user session.
+- [ ] `swift test` passes with zero regressions in `WindowGeometryTests`.
 
 ## Verification
 

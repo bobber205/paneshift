@@ -15,7 +15,7 @@ created: 2026-12-23
 updated: 2026-12-23
 ---
 ## Why
-Mockup `#1` includes a dedicated **Behavior** tab, and right now every layout rule in `Layout.swift` and `WindowMover.swift` is hardcoded (`[1/2, 1/3, 2/3]`, always jump displays before snapping, always beep on failure, maximize cannot toggle back). Giving power users clean toggles here is what turns a personal utility into a $3.99–$4.99 product worth buying over free Rectangle.
+Mockup `#1` includes a dedicated **Behavior** tab, and right now every layout rule in `Layout.swift` and `WindowMover.swift` is hardcoded (`[1/2, 1/3, 2/3]`, always jump displays before snapping, always beep on failure, maximize cannot toggle back). Giving power users clean toggles here is what turns a personal utility into a $1.99–$2.99 Mac App Store product worth buying over built-in tiling.
 
 ## What
 - Add a `LayoutOptions` value type in `Sources/WindowGeometry/Layout.swift` supporting:

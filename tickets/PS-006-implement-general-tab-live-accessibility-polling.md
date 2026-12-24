@@ -1,7 +1,7 @@
 ---
 id: PS-006
 type: task
-title: "Implement General Tab, Live Accessibility Polling, and First-Launch Onboarding"
+title: "Implement General Tab, Live Permission Status Polling, and First-Launch Onboarding"
 feature: preferences-window
 parent:
 status: todo
@@ -15,22 +15,22 @@ created: 2026-12-23
 updated: 2026-12-23
 ---
 ## Why
-Mockup `#1` has a dedicated **General** tab and a live `● Accessibility Granted` status indicator in the footer. Today `AccessibilityAccess.isGranted` is only checked when opening the menu bar dropdown, and on first launch a brand-new user gets only a bare system Accessibility prompt with no friendly onboarding window explaining what PaneShift does or confirming when access is granted.
+Mockup `#1` has a dedicated **General** tab and a live green permission status indicator in the footer. For Mac App Store–only distribution (`PS-007`), a new user needs a friendly, zero-friction first-launch onboarding experience that verifies Shortcuts / Automation readiness (zero custom updaters, zero external download links) and flips the status dot to green automatically once setup is complete.
 
 ## What
-- Add live Accessibility permission monitoring while Preferences is open (lightweight 1s timer + `NSApplication.didBecomeActiveNotification` check, automatically stopped when Preferences closes) so the footer dot and `General` tab flip to green **Accessibility Granted** the instant the user toggles PaneShift ON in System Settings.
-- Implement the **General** tab UI:
-  - **Accessibility Access** card with live status badge and one-click `Open Accessibility Settings…` button.
+- Add live permission/backend readiness monitoring while Preferences is open (lightweight polling + `NSApplication.didBecomeActiveNotification` check, stopped when Preferences closes) so the footer dot and `General` tab flip to green automatically once setup/permission completes.
+- Implement the **General** tab UI (Mac App Store–clean: zero custom updater, zero external buy/download links):
+  - **Window Control Setup / Permissions** card with live status badge and one-click setup / System Settings deep-link button (aligned with `PS-007`).
   - **Launch at Login** toggle (`SMAppService.mainApp`) with clear inline error feedback if registration fails.
-  - **Show Menu Bar Icon** / startup behavior options (re-opening the app from Applications/Spotlight opens Preferences if menu bar icon is hidden).
-  - **About & Diagnostics** section: PaneShift app icon (`docs/assets/icon.png`), version & build number, link to GitHub/support, and button to copy the `log stream` diagnostic command.
-- First-launch onboarding: when Accessibility is not yet granted on first launch, open the Preferences window automatically so the user sees the 5 shortcuts and clear Accessibility status immediately.
+  - **Show Menu Bar Icon** toggle (re-opening PaneShift from Applications/Spotlight opens Preferences when the menu bar icon is hidden).
+  - **About & Diagnostics** section: PaneShift Cobalt Split Pane app icon, version & build number, and button to copy the `log stream` diagnostic command.
+- First-launch onboarding: when the sandboxed backend isn't set up yet on first launch, open the Preferences window automatically so the user sees the 5 shortcuts and one-click setup immediately.
 
 ## Acceptance criteria
-- [ ] Granting or revoking Accessibility in System Settings updates the Preferences footer pill and `General` tab automatically within ~1 second without restarting the app.
-- [ ] First launch without Accessibility permission opens Preferences cleanly with a direct button to System Settings → Privacy & Security → Accessibility.
+- [ ] Completing or revoking required permissions updates the Preferences footer pill and `General` tab automatically within ~1 second without restarting the app.
+- [ ] First launch without completed setup opens Preferences cleanly with a direct setup button.
 - [ ] Launch at Login toggle stays synchronized with `SMAppService.mainApp.status` across both the menu bar and Preferences window.
-- [ ] `General` tab displays the PaneShift icon, bundle version, and works cleanly in Light and Dark mode.
+- [ ] `General` tab contains zero custom update checkers or non-App-Store links, displays the PaneShift icon and version, and works cleanly in Light and Dark mode.
 
 ## Verification
 

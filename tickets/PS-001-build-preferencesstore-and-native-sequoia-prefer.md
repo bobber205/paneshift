@@ -21,7 +21,7 @@ PaneShift currently has only a minimal menu-bar dropdown with hardcoded shortcut
 - Add a `PreferencesStore` (`ObservableObject`, backed by `UserDefaults`) storing shortcut bindings, `windowGap` (0–16 px, default 0), width cycle preset, multi-monitor behavior flags, and sound/feedback preferences, plus `resetDefaults()`.
 - Add a singleton `PreferencesWindowController` (`NSWindowController` hosting SwiftUI views) implementing the `#1 Native Sequoia` design (adaptive Light/Dark macOS system materials):
   - Centered top toolbar icon tabs: **Shortcuts**, **Behavior**, **General**.
-  - Persistent bottom status strip: live **Accessibility Granted / Needed** indicator, **Launch at Login** toggle, **Window Gap** slider (`0–16 px`), and **Reset Defaults** button.
+  - Persistent bottom status strip: live **System Permission / Shortcuts Ready** status indicator (matching `PS-007`'s MAS-sandboxed backend), **Launch at Login** toggle, **Window Gap** slider (`0–16 px`), and **Reset Defaults** button.
 - Add `Preferences…` (`⌘,`) to the menu bar dropdown in `AppDelegate.swift` and activate the app cleanly when opening the window (keeping `.accessory` activation policy when closed).
 
 ## Acceptance criteria

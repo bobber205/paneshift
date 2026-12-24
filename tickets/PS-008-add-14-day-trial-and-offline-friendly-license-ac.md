@@ -1,12 +1,12 @@
 ---
 id: PS-008
 type: task
-title: Add 14-Day Trial and Offline-Friendly License Activation (Lemon Squeezy / Paddle)
+title: Mac App Store Packaging, Sandbox Entitlements, Privacy Policy, and App Review Notes
 feature: release-and-distribution
 parent:
 status: todo
-model: Gemini 4 Neon (Low)
-touches: [Sources/PaneShift/Licensing/, Sources/PaneShift/Preferences/]
+model: Gemini 4 Helium (Medium)
+touches: [build.sh, scripts/, docs/APP_REVIEW_NOTES.md, docs/PRIVACY_POLICY.md, PaneShift.entitlements]
 owner:
 branch:
 pr:
@@ -15,20 +15,19 @@ created: 2026-12-23
 updated: 2026-12-23
 ---
 ## Why
-Per `docs/GTM.md`, direct distribution at **$3.99 once** (or **$4.99 regular / $2.99 launch**) via Lemon Squeezy or Paddle needs a low-friction 14-day free trial and simple one-time license key activation so users can try PaneShift immediately and unlock it permanently without subscriptions or always-online DRM.
+PaneShift will be distributed **exclusively on the Mac App Store** for a nominal one-time fee ($1.99–$2.99), with zero custom updaters, zero third-party license keys, and zero non-App-Store install paths. We need clean MAS archive signing, sandbox entitlements, and App Review documentation (following PasteDeck's `docs/APP_REVIEW_NOTES.md` pattern).
 
 ## What
-- Add a lightweight `LicenseManager` supporting:
-  - Automatic 14-day local free trial with subtle remaining-days indicator in Preferences (never nagging mid-workflow).
-  - One-time license key entry & activation against Lemon Squeezy (or Paddle) license API, caching signed/verified activation locally so PaneShift works 100% offline afterward.
-  - Deactivate license button for moving to a new Mac.
-- Add a clean **License** section in the `General` tab (or compact sheet) with `Enter License Key…` and `Buy PaneShift ($3.99)` link.
+- Create `PaneShift.entitlements` with `com.apple.security.app-sandbox = true` and only the minimal MAS-accepted entitlements required by the `PS-007` sandboxed backend.
+- Add MAS archive & `.pkg` build script (`Mac App Distribution` + `Mac Installer Distribution` signing, universal arm64+x86_64 or Apple Silicon build, single-source `CFBundleShortVersionString` / `CFBundleVersion` bump check).
+- Confirm zero custom update checkers, zero external download links, and zero references to non-App-Store installation paths remain in the app UI.
+- Write `docs/PRIVACY_POLICY.md` (`Data Not Collected`, 100% local) and `docs/APP_REVIEW_NOTES.md` with clear step-by-step reviewer instructions for testing shortcuts, Preferences, and one-time Shortcuts setup.
 
 ## Acceptance criteria
-- [ ] Fresh installs start a clean 14-day trial with full functionality and zero telemetry.
-- [ ] Valid license keys activate cleanly and persist offline across restarts without phoning home on every launch.
-- [ ] Users can deactivate/transfer a license key from Preferences.
-- [ ] Unit tests cover trial expiration math and offline license state persistence.
+- [ ] App builds and runs cleanly with `com.apple.security.app-sandbox = true` and passes `xcrun altool` / App Store Connect validation.
+- [ ] Zero custom update mechanisms or external install/buy links exist in the app UI.
+- [ ] `docs/PRIVACY_POLICY.md` and `docs/APP_REVIEW_NOTES.md` are complete and ready for App Store Connect submission at $1.99–$2.99 paid upfront.
+- [ ] `AppIcon.icns` (1024×1024 Cobalt Split Pane) and all required MAS metadata/screenshots are validated.
 
 ## Verification
 

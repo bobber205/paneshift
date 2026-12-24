@@ -1,64 +1,56 @@
-# PaneShift — Go-To-Market, Pricing & Competitive Research
+# PaneShift — Go-To-Market, Pricing & Mac App Store Plan
 
 ## Positioning
 
 **One-liner:**
-> **5 keys. Every monitor. Zero bloat.** Native macOS window mover & edge snapper — pure Swift, zero third-party dependencies, zero telemetry, paid once.
+> **5 keys. Every monitor. Zero bloat.** Native macOS window mover & edge snapper — paid once on the Mac App Store ($2.99), zero subscriptions, zero telemetry, zero third-party dependencies.
 
 **Core Differentiator:**
-Rather than competing with Rectangle's 25+ shortcuts or macOS Sequoia's basic mouse-first tiling, PaneShift owns the **multi-monitor keyboard flow**:
-- One arrow pair (`⌥⌘←` / `⌥⌘→`) moves windows across displays, preserves snapped widths when crossing monitors, and automatically cycles `½ → ⅓ → ⅔` at the outer edge.
+Rather than competing with Rectangle's 25+ shortcuts or macOS Sequoia's mouse-first tiling, PaneShift owns **5-key multi-monitor keyboard flow**:
+- One arrow pair (`⌥⌘←` / `⌥⌘→`) moves windows across displays, preserves snapped widths across monitors, and automatically cycles `½ → ⅓ → ⅔` at the outer edge.
 - One keystroke (`⌃⌥⌘←` / `⌃⌥⌘→`) throws and maximizes onto the neighboring display.
 - `⌥⌘F` maximizes in place.
-- Pure Swift (`AppKit` + `Carbon` + `AXUIElement`), 0 SwiftPM dependencies, tiny memory footprint.
+- Pure Swift, **0 third-party dependencies**, zero custom updaters, zero telemetry.
 
 ---
 
-## Competitive Landscape (Post-macOS Sequoia)
+## Competitive Landscape (Mac App Store & macOS)
 
-| App | Price | Distribution | Core Positioning |
+| App | Price | Channel | Core Positioning |
 |---|---|---|---|
 | **macOS Sequoia Native** | Free | Built-in | Basic halves/quarters, awkward `Fn+⌃+Arrow` defaults, no thirds, weak multi-monitor flow |
-| **Rectangle** | Free (OSS) | Direct / Homebrew | Standard free utility; 25+ shortcuts, halves/thirds/quarters |
-| **Loop** | Free (OSS) | Direct / Homebrew | Cursor-centered radial menu + keybinds |
+| **Rectangle** | Free (OSS) | Direct / Brew | Standard free utility; 25+ shortcuts, halves/thirds/quarters |
+| **Loop** | Free (OSS) | Direct / Brew | Cursor-centered radial menu + keybinds |
 | **BetterSnapTool** | $2.99 once | Mac App Store | Custom drag snap zones + shortcuts (legacy MAS app) |
 | **Magnet** | $4.99 once | Mac App Store | Classic simple snapper, up to 6 displays (legacy MAS app) |
 | **Rectangle Pro** | $9.99 once | Direct | Multi-app layouts, cursor throw, custom zones |
-| **Lasso** | $9.99 ($4.99 promo) | Direct | Interactive click-and-drag grid overlay |
 | **Moom** | $10–$15 once | Direct / MAS | Green zoom button palette + saved multi-window layouts |
 | **Swish** | $16 once | Direct | Trackpad / Magic Mouse gesture control |
-| **Sash** (`getsash.app`) | $19.99 once (free basic tier) | Direct | Windows 11 Snap Assist, Snap Groups, Alt-Tab on macOS |
+| **Sash** (`getsash.app`) | $19.99 once | Direct | Windows 11 Snap Assist, Snap Groups, Alt-Tab on macOS |
 
 ---
 
-## Distribution Channel: Direct (Not Mac App Store)
+## Distribution Strategy: Mac App Store Exclusive
 
-- Moving other apps' windows requires macOS Accessibility (`AXUIElement`).
-- Apple's mandatory Mac App Store Sandbox blocks `AXUIElement` cross-app window control; new window manager submissions using Accessibility are rejected (Magnet and BetterSnapTool are legacy exceptions).
-- **Recommended path:** Direct distribution via Developer ID–signed and notarized `.dmg`, sold through **Lemon Squeezy** or **Paddle** (Merchant of Record handles global VAT/sales tax) with a 14-day free trial (plus optional Homebrew cask for discovery).
+- **Single channel:** Distributed **exclusively through the Mac App Store**.
+- **No external updaters or installers:** No Sparkle, no GitHub Releases auto-updater, no standalone DMG distribution, no Homebrew cask, and no third-party payment/license-key infrastructure. Apple handles discovery, checkout, global VAT/tax, receipts, and automatic updates.
 
----
+### Pricing ($1.99–$2.99 Once)
 
-## Pricing Strategy (< $5)
+Under Apple's Small Business Program (15% commission, no fixed per-transaction fee):
 
-| Price Point | Lemon Squeezy / Paddle Fee (`5% + $0.50`) | Effective Fee | Net Revenue |
+| Mac App Store Price | Apple Commission (15%) | Net Revenue | Positioning |
 |---|---|---|---|
-| **$4.99** | $0.75 | 15.0% | **$4.24** |
-| **$3.99** | $0.70 | 17.5% | **$3.29** |
-| **$2.99** | $0.65 | 21.7% | **$2.34** |
-
-*(Avoid Gumroad under $5: `10% + $0.50` plus card processing exceeds 30%.)*
-
-**Recommendation:**
-- **$3.99 once** (undercuts Magnet's $4.99 while preserving healthy margin), **or**
-- **$4.99 regular / $2.99 launch week** for an introductory hook on `r/macapps` and *Show HN*.
+| **$2.99** *(recommended)* | $0.45 | **$2.54** | Matches BetterSnapTool ($2.99) and cleanly undercuts Magnet ($4.99) |
+| **$1.99** | $0.30 | **$1.69** | Lowest-friction impulse buy; undercuts every paid MAS window manager |
 
 ---
 
-## Product Polish Required to Convert at $3.99–$4.99
+## Critical Engineering Constraint: App Sandbox
 
-To justify paying over free Rectangle / macOS Sequoia:
-1. **Crafted Preferences Window (`⌘,`)** — Customizable shortcuts with tactile keycap recorder, live visual multi-monitor snap preview, Accessibility status pill, and Launch at Login toggle.
-2. **Smart Behavior Options** — Optional window gap (0–16 px), customizable width cycle (`½ → ⅓ → ⅔`, `½ → ⅔ → ⅓`, etc.), optional "snap before crossing monitors" mode.
-3. **Polished Brand & Icons** — Distinctive native macOS app icon + crisp menu bar template icon.
-4. **Effortless Updates & Licensing** — Signed/notarized DMG, Sparkle or lightweight version check, offline-friendly license key activation.
+All Mac App Store apps must enable `com.apple.security.app-sandbox = true`, which blocks cross-app `AXUIElement` calls at the kernel level.
+
+**MAS-Compliant Architecture (proven by *941 Tiles*):**
+- Keep all geometry logic in pure Swift (`WindowGeometry/Layout.swift`).
+- Replace direct `AXUIElement` window manipulation with a **100% sandbox-compliant Shortcuts / Apple Events bridge** invoking macOS's built-in system Shortcuts actions (`Find Windows`, `Move Window`, `Resize Window`), which run under Apple's own system privileges.
+- Validate latency, multi-monitor coordinate handling, and one-time user setup in **PS-007** first before finalizing permissions UI and MAS submission (**PS-008**).
