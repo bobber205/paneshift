@@ -3,6 +3,8 @@
 # ./build.sh install   also copy it to /Applications and relaunch it
 set -euo pipefail
 cd "$(dirname "$0")"
+# shellcheck source=version.env
+source "$PWD/version.env"
 NAME="PaneShift"
 IDENTITY="PaneShift Local Signing"
 APP="$PWD/dist/$NAME.app"
@@ -40,14 +42,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>PaneShift</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>${MARKETING_VERSION}</string>
+<key>CFBundleVersion</key><string>${BUILD_VERSION}</string>
 <key>PaneShiftGitSHA</key><string>${GIT_SHA}</string>
 <key>PaneShiftBuildDate</key><string>${BUILD_DATE}</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>PaneShift runs its bundled helper Shortcut via Shortcuts Events to move and snap windows inside the macOS App Sandbox.</string>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
+<key>NSHumanReadableCopyright</key><string>Copyright © 2026 Alex Wait. All rights reserved.</string>
+<key>NSAppleEventsUsageDescription</key><string>PaneShift runs its bundled 'PaneShift Move' Shortcut via Shortcuts Events to move and snap windows inside the macOS App Sandbox.</string>
 </dict></plist>
 PLIST
 

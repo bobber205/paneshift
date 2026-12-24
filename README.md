@@ -4,52 +4,39 @@
 
 # PaneShift
 
-A fast, native macOS menu-bar app that glides the focused window across displays and snaps it to screen edges with 5 keyboard shortcuts — zero dependencies, zero telemetry.
+A fast, native macOS menu-bar window mover and edge snapper built for multi-display workflows — **5 keys, 100% App Sandbox–compliant, zero third-party dependencies, zero network access, zero telemetry.**
 
-*(Formerly `windows-like-windows`.)*
+*(Formerly `windows-like-windows` · Designed for the Mac App Store.)*
 
 ![Menu bar icon](docs/menu-bar-icon.png)
+
+## Default Shortcuts (All Customizable in Preferences `⌘,`)
 
 | Shortcut | What it does |
 |---|---|
 | `⌥⌘←` | Move the window to the screen on the left. With no screen there, snap it to the left edge. |
 | `⌥⌘→` | Move the window to the screen on the right. With no screen there, snap it to the right edge. |
-| `⌥⌘F` | Maximize the window on the screen it is on. |
-| `⌃⌥⌘←` | Move the window to the screen on the left and maximize it. With no screen there, maximize it where it is. |
-| `⌃⌥⌘→` | Move the window to the screen on the right and maximize it. With no screen there, maximize it where it is. |
+| `⌥⌘F` | Maximize the window on its current screen (press again to toggle-restore its prior frame). |
+| `⌃⌥⌘←` | Move the window to the screen on the left and maximize it. |
+| `⌃⌥⌘→` | Move the window to the screen on the right and maximize it. |
 
-Pressing `⌥⌘←` or `⌥⌘→` again at the edge cycles the width: ½ → ⅓ → ⅔ → ½. A snapped
-window keeps its snap when it moves to another screen.
+Pressing `⌥⌘←` or `⌥⌘→` again at the edge cycles widths (`½ → ⅓ → ⅔` by default, configurable in **Preferences → Behavior** along with `Window Gap 0–16 px` and *Snap to screen edge before crossing*).
 
-## Install
+## Architecture (Mac App Store Sandboxed)
 
-```sh
-scripts/make-signing-cert.sh   # once
-./build.sh install
-```
+- Runs cleanly inside `com.apple.security.app-sandbox = true` using only Apple's official scripting-target entitlement (`com.apple.security.scripting-targets` → `com.apple.shortcuts.events: ["com.apple.shortcuts.run"]`) — **zero `temporary-exception` entitlements** and **zero Accessibility permissions**.
+- Pure layout math lives in `Sources/WindowGeometry` (zero AppKit dependency); window inspection uses sandbox-safe `NSScreen` + `CGWindowListCopyWindowInfo`; moves run via the bundled Apple-signed `Resources/PaneShift Move.shortcut` through `Shortcuts Events`.
 
-The app asks for Accessibility access the first time it runs; it needs that to move other
-apps' windows. "Launch at Login" is in its menu.
-
-`make-signing-cert.sh` adds a self-signed code-signing identity to the login keychain. Without
-it the app is signed ad hoc, and macOS drops the Accessibility grant on every rebuild.
-
-## Develop
+## Local Development & Packaging
 
 ```sh
-swift test                                     # layout rules
+swift test                                        # 28 geometry & settings unit tests
+scripts/make-signing-cert.sh                      # once, so Automation grant survives local rebuilds
+./build.sh install                                # build & install /Applications/PaneShift.app
+./scripts/package-mas.sh --dry-run                # build & validate universal Mac App Store bundle
 swift run PaneShift --render-icon docs/menu-bar-icon.png
 ```
 
-Needs only the Xcode Command Line Tools. The layout rules live in `Sources/WindowGeometry`
-and have no AppKit dependency; the app in `Sources/PaneShift` reads the focused
-window through the Accessibility API and registers the shortcuts with Carbon hot keys.
+Version numbers are controlled from a single source of truth in [version.env](version.env). Mac App Store review documentation lives in [docs/APP_REVIEW_NOTES.md](docs/APP_REVIEW_NOTES.md) and [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md).
 
-Moves are logged: `log stream --info --predicate 'subsystem == "local.alexwait.PaneShift"'`.
-
-## Limits
-
-- The shortcuts are taken system-wide, so browsers no longer see `⌥⌘←` and `⌥⌘→` as previous/next tab, and apps no longer see `⌥⌘F`.
-- Full-screen windows are left alone.
-- A window that refuses the requested size (a minimum width, a terminal's cell grid) lands as
-  close as the app allows.
+Moves are logged locally: `log stream --info --predicate 'subsystem == "local.alexwait.PaneShift"'`.
