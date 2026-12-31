@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PaneShift Social Poster</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(ellipse 68% 72% at 82% 24%, rgba(255, 192, 108, 0.34) 0%, transparent 65%),
+      radial-gradient(ellipse 60% 60% at 12% 88%, rgba(74, 144, 245, 0.16) 0%, transparent 62%),
+      linear-gradient(135deg, #fbf8f3 0%, #f3ece1 55%, #ebe2d4 100%);
+    color: #161412;
+  }
+
+  #poster {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    padding: 64px 72px 54px;
+    display: grid;
+    grid-template-columns: 820px 1fr;
+    gap: 56px;
+    align-items: stretch;
+  }
+
+  /* Left Column: The 30-Second Read */
+  .left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 28px;
+  }
+  .brand-icon {
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+    box-shadow: 0 12px 28px rgba(32, 74, 168, 0.24), 0 2px 6px rgba(0, 0, 0, 0.10);
+  }
+  .brand-name {
+    font-size: 30px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    color: #161412;
+    line-height: 1.05;
+  }
+  .brand-sub {
+    font-size: 15px;
+    font-weight: 500;
+    color: #6b6359;
+    margin-top: 3px;
+  }
+  .price-pill {
+    margin-left: auto;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: #171614;
+    color: #fff6e8;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    box-shadow: 0 8px 20px rgba(23, 22, 20, 0.16);
+  }
+  .price-pill span {
+    color: #ffc266;
+  }
+
+  h1 {
+    font-size: 56px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    color: #141210;
+    margin-bottom: 18px;
+  }
+  h1 .accent {
+    background: linear-gradient(125deg, #d96b10 0%, #2468e6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .lead {
+    font-size: 21px;
+    line-height: 1.42;
+    color: #4a443d;
+    font-weight: 450;
+    margin-bottom: 30px;
+    max-width: 780px;
+  }
+  .lead strong {
+    color: #161412;
+    font-weight: 650;
+  }
+
+  /* 4 Scannable Benefit Cards */
+  .features {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+  .feat {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid rgba(28, 22, 16, 0.08);
+    box-shadow: 0 6px 18px rgba(34, 24, 12, 0.04);
+  }
+  .feat-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .b-green { background: rgba(34, 168, 86, 0.14); color: #167a3e; }
+  .b-blue  { background: rgba(38, 107, 232, 0.13); color: #1d57c2; }
+  .b-gold  { background: rgba(242, 146, 30, 0.16); color: #b85d08; }
+  .b-dark  { background: rgba(24, 22, 20, 0.10); color: #24211e; }
+
+  .feat-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #161412;
+    letter-spacing: -0.015em;
+    margin-bottom: 3px;
+  }
+  .feat-desc {
+    font-size: 15px;
+    line-height: 1.38;
+    color: #544d45;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #ffffff;
+    border: 1px solid rgba(24, 20, 16, 0.16);
+    box-shadow: 0 1px 0 rgba(24, 20, 16, 0.10);
+    font-size: 13.5px;
+    font-weight: 650;
+    color: #1b1917;
+    vertical-align: 1px;
+  }
+
+  .footer-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #5a5248;
+  }
+  .footer-dot { color: #c4b8a8; }
+  .footer-strong { color: #161412; font-weight: 700; }
+
+  /* Right Column: Visual Proof + Comparison */
+  .right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .hero-card {
+    position: relative;
+    border-radius: 24px;
+    background: #141316;
+    padding: 14px;
+    box-shadow:
+      0 32px 72px rgba(26, 20, 12, 0.22),
+      0 8px 20px rgba(26, 20, 12, 0.10),
+      0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+    overflow: hidden;
+  }
+  .hero-viewport {
+    width: 100%;
+    height: 516px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    background: #141218;
+  }
+  .hero-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 48%;
+    transform: scale(1.19);
+    transform-origin: 50% 46%;
+    display: block;
+  }
+  .hero-tag {
+    position: absolute;
+    left: 28px;
+    bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: rgba(18, 16, 14, 0.84);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 198, 114, 0.45);
+    color: #fff3df;
+    font-size: 14.5px;
+    font-weight: 600;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  }
+  .hero-tag-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffb84d;
+    box-shadow: 0 0 10px #ffb84d;
+  }
+
+  /* Shortcut Reference + Comparison Card */
+  .compare-card {
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(28, 22, 16, 0.09);
+    box-shadow: 0 14px 36px rgba(34, 24, 12, 0.06);
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .compare-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .compare-title {
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: #161412;
+  }
+  .compare-sub {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #7c7266;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 8px;
+  }
+  th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #7e756a;
+    padding: 0 12px 4px;
+  }
+  td {
+    padding: 13px 12px;
+    font-size: 14.5px;
+    color: #464039;
+    background: rgba(244, 239, 232, 0.72);
+  }
+  td:first-child { border-radius: 12px 0 0 12px; font-weight: 650; color: #1c1916; }
+  td:last-child { border-radius: 0 12px 12px 0; text-align: right; font-weight: 650; }
+
+  tr.ps-row td {
+    background: linear-gradient(90deg, rgba(255, 188, 88, 0.24) 0%, rgba(44, 118, 245, 0.14) 100%);
+    color: #141210;
+    font-weight: 650;
+    border-top: 1.5px solid rgba(226, 138, 24, 0.38);
+    border-bottom: 1.5px solid rgba(226, 138, 24, 0.38);
+  }
+  tr.ps-row td:first-child {
+    border-left: 1.5px solid rgba(226, 138, 24, 0.38);
+    font-weight: 800;
+  }
+  tr.ps-row td:last-child {
+    border-right: 1.5px solid rgba(226, 138, 24, 0.38);
+    color: #1555c4;
+    font-weight: 800;
+  }
+
+  .tag-warn {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(217, 68, 48, 0.12);
+    color: #b02d1c;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .tag-ok {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(24, 154, 78, 0.14);
+    color: #116d37;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .tag-muted {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(110, 102, 92, 0.12);
+    color: #5c544b;
+    font-size: 13px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div id="poster">
+  <div class="left">
+    <div>
+      <div class="brand-row">
+        <img id="icon-img" class="brand-icon" alt="PaneShift">
+        <div>
+          <div class="brand-name">PaneShift</div>
+          <div class="brand-sub">Wait Workshop · Native macOS Utility</div>
+        </div>
+        <div class="price-pill">Mac App Store · <span>$2.99 once</span></div>
+      </div>
+
+      <h1>Window snapping without <span class="accent">“Override System Protections.”</span></h1>
+      <p class="lead">
+        A fast Mac App Store window manager that needs <strong>zero Accessibility permissions</strong> — combining crisp keyboard tiling with optional golden magnetic drag-to-snap.
+      </p>
+
+      <div class="features">
+        <div class="feat">
+          <div class="feat-badge b-green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <div>
+            <div class="feat-title">100% App Sandbox — Zero Accessibility Prompts</div>
+            <div class="feat-desc">Never asks for full Mac control or Screen Recording. Uses Apple’s built-in Shortcuts bridge with one-click setup and <strong>Data Not Collected</strong>.</div>
+          </div>
+        </div>
+
+        <div class="feat">
+          <div class="feat-badge b-blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 17h10"/></svg>
+          </div>
+          <div>
+            <div class="feat-title">7 Clean Shortcuts for Any Desk Setup</div>
+            <div class="feat-desc"><span class="kbd">⌥⌘←</span> <span class="kbd">⌥⌘→</span> cycles ½ · ⅓ · ⅔ on any edge · <span class="kbd">⌥⌘↑</span> <span class="kbd">⌥⌘↓</span> slices Bento quarters · <span class="kbd">⌃⌥⌘←</span> <span class="kbd">⌃⌥⌘→</span> carries widths across displays · <span class="kbd">⌥⌘F</span> maximizes &amp; restores.</div>
+          </div>
+        </div>
+
+        <div class="feat">
+          <div class="feat-badge b-gold">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="7" rx="2"/><rect x="13" y="13" width="8" height="7" rx="2"/></svg>
+          </div>
+          <div>
+            <div class="feat-title">⇧ Shift + Drag Magnetic Metaball Snap</div>
+            <div class="feat-desc">Normal dragging stays 100% native macOS. Hold <span class="kbd">⇧ Shift</span> while dragging to snap flush beside any visible window with a 60 FPS Metal liquid-glow guide.</div>
+          </div>
+        </div>
+
+        <div class="feat">
+          <div class="feat-badge b-dark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div>
+            <div class="feat-title">Pure Swift + Metal · Zero Bloat</div>
+            <div class="feat-desc">Zero third-party dependencies, zero background updaters, zero network calls, zero subscriptions. Pay once, own it forever across all your Macs.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-strip">
+      <span class="footer-strong">waitworkshop.app</span>
+      <span class="footer-dot">•</span>
+      <span>macOS 13+ Universal (Apple Silicon &amp; Intel)</span>
+      <span class="footer-dot">•</span>
+      <span>No Subscriptions</span>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="hero-card">
+      <div class="hero-viewport">
+        <img id="hero-img" class="hero-img" alt="PaneShift golden metaball magnetic snap">
+      </div>
+      <div class="hero-tag">
+        <span class="hero-tag-dot"></span>
+        ⇧ Shift + Drag — 60 FPS golden metaball snap inside App Sandbox
+      </div>
+    </div>
+
+    <div class="compare-card">
+      <div class="compare-head">
+        <div class="compare-title">How PaneShift compares in 10 seconds</div>
+        <div class="compare-sub">No scary system permission walls</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>App</th>
+            <th>Permissions</th>
+            <th>Thirds + Quarters</th>
+            <th>Price</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>macOS Built-In Tiling</td>
+            <td><span class="tag-muted">None</span></td>
+            <td>Halves &amp; quarters only</td>
+            <td>Free</td>
+          </tr>
+          <tr>
+            <td>Magnet / BetterSnap / Pro</td>
+            <td><span class="tag-warn">Full Accessibility Override</span></td>
+            <td>Yes (20+ shortcuts)</td>
+            <td>$2.99–$19.99</td>
+          </tr>
+          <tr class="ps-row">
+            <td>PaneShift</td>
+            <td><span class="tag-ok">Zero Accessibility (MAS)</span></td>
+            <td>½ · ⅓ · ⅔ · Quarters · ⇧-Drag</td>
+            <td>$2.99 once</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+window.setAssets = (iconUrl, heroUrl) => {
+  document.getElementById("icon-img").src = iconUrl;
+  document.getElementById("hero-img").src = heroUrl;
+};
+</script>
+</body>
+</html>

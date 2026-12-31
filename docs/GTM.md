@@ -72,6 +72,9 @@ Under Apple's Small Business Program (15% commission, no fixed per-transaction f
 
 ## Launch & Storefront Assets
 
+- **Social / Share Poster (1920×1080 PNG, 30-second pitch):**
+  - [docs/demo/paneshift-poster.png](demo/paneshift-poster.png) (819 KB — ready for X, Reddit, Product Hunt, and Wait Workshop)
+  - Reproducible via `node scripts/render-poster.mjs` ([scripts/demo/poster.html](../scripts/demo/poster.html)).
 - **Demo Video (1080p, 60 FPS, 20s, 100% MAS-accurate):**
   - [docs/demo/paneshift-demo.mp4](demo/paneshift-demo.mp4) (5.4 MB — Mac App Store App Preview / social / QuickTime)
   - [docs/demo/paneshift-demo.webm](demo/paneshift-demo.webm) (4.8 MB — Wait Workshop web embed)
