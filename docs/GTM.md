@@ -50,14 +50,29 @@ We prototyped a full Direct Developer ID (`AXUIElement` + `AXObserver`) edition 
 
 Keeping **`main` 100% MAS-sandboxed** — and porting over all MAS-safe upgrades (inner-edge snapping, quarters, serialized `WindowMover`, bounds-filtered `PaneShift Move.shortcut`, and 60 FPS `⇧`-drag Metal metaball snap) — gives a far cleaner conversion funnel and a clear privacy moat on the Mac App Store. *(The `feat/ax-magnetic-groups` branch stays archived in git if we ever decide to launch a separate Direct "Pro" companion later.)*
 
-### Pricing ($1.99–$2.99 Once)
+### Pricing Analysis (Updated for Current Feature Set & Zero-Accessibility Moat)
 
-Under Apple's Small Business Program (15% commission, no fixed per-transaction fee):
+With **7-key snapping (½ · ⅓ · ⅔ + quarters + multi-display carry)**, **`⇧ Shift` + Drag 60 FPS Metal metaball snapping**, and the **Zero Accessibility / Zero "Override System Protections" moat**, PaneShift sits above basic legacy snappers (BetterSnapTool $2.99) and competes directly with **Magnet ($4.99 MAS)** while undercutting Direct Pro tools (**Rectangle Pro $9.99**, **Moom 4 $15**, **Swish $16**, **Sash $19.99**).
 
-| Mac App Store Price | Apple Commission (15%) | Net Revenue | Positioning |
-|---|---|---|---|
-| **$2.99** *(recommended)* | $0.45 | **$2.54** | Matches BetterSnapTool ($2.99) and cleanly undercuts Magnet ($4.99) while adding `⇧`-drag metaball snapping & zero Accessibility |
-| **$1.99** | $0.30 | **$1.69** | Lowest-friction launch/impulse tier; undercuts every paid MAS window manager |
+#### 1. Paid-Upfront Tiers (Apple Small Business Program — 15% Commission, $0 Fixed Fee)
+
+| MAS Price | Apple Cut (15%) | Net / Sale | Sales to $1,000 Net | Strategic Positioning |
+|---|---|---|---|---|
+| **$2.99** *(launch promo)* | $0.45 | **$2.54** | 394 | Lowest-friction launch price; matches BetterSnapTool ($2.99) and undercuts Magnet ($4.99) by 40% to accelerate initial ratings/reviews. |
+| **$3.99** *(recommended steady-state)* | $0.60 | **$3.39** | 295 | **+33% net/sale vs. $2.99** while still undercutting Magnet by $1. Signals crafted native polish rather than bargain-bin utility. |
+| **$4.99** *(Magnet parity)* | $0.75 | **$4.24** | 236 | **+67% net/sale vs. $2.99**; matches Magnet directly while winning on Zero Accessibility + `⇧`-drag golden metaball snap + thirds/quarters. |
+
+#### 2. Paid Upfront vs. Freemium (Free Core + $4.99 One-Time StoreKit 2 IAP)
+
+| Model | Pros | Cons |
+|---|---|---|
+| **Paid Upfront ($2.99 launch → $3.99)** | Ships immediately with zero StoreKit code; simplest listing ("Paid once, no IAPs"); highest trust on Reddit/HN. | No free try-before-you-buy for the Shortcuts helper setup; lower raw download volume → slower MAS search-rank climb. |
+| **Freemium (Free basic halves/max + $4.99 One-Time IAP)** | Eliminates pre-purchase hesitation around the Shortcuts setup; 5–10× more installs & reviews (major MAS ASO lift); near-zero refunds. | Adds native StoreKit 2 IAP & restore-purchases UI (~1 day engineering); slightly less minimalist than "pay once upfront." |
+
+#### 3. Recommended Phased Pricing Playbook
+1. **v1.0 Launch — Paid Upfront at $2.99 (Introductory Launch Price):** Ship cleanly with zero IAP complexity, build Wait Workshop / Reddit / X momentum, and gather initial App Store reviews quickly.
+2. **v1.1 Steady-State — Step Up to $3.99 (or $4.99):** Once 10–15+ strong reviews are live, move from the $2.99 launch tier to **$3.99** (33% higher margin per sale while staying under Magnet's $4.99).
+3. **v1.2 Optional Scale Test — Freemium + $4.99 One-Time Pro Unlock:** If organic MAS search discovery becomes the bottleneck, switch to Free core (`⌥⌘←/→` halves, `⌥⌘F` maximize, `⌃⌥⌘←/→` cross-display) + **$4.99 one-time StoreKit 2 Pro unlock** (thirds/quarters, custom gaps, `⇧`-drag golden metaball snap) — automatically grandfathering all v1.0/v1.1 paid buyers via `AppTransaction.originalAppVersion`.
 
 ---
 
