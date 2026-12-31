@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PaneShift MAS Demo Renderer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 38%, #f8f3eb 0%, #ebe3d6 68%, #dfd5c5 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  #stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Single-display MacBook housing (Chapters 1-3 & End Card) */
+  #macbook-frame {
+    position: relative;
+    width: 1700px;
+    height: 980px;
+    border-radius: 26px;
+    background: #0d0e11;
+    padding: 12px;
+    box-shadow:
+      0 42px 96px rgba(26, 20, 12, 0.30),
+      0 14px 32px rgba(26, 20, 12, 0.16),
+      0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+    transform: translateY(-10px);
+    will-change: opacity, transform;
+  }
+
+  #screen-clip {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #141218;
+  }
+
+  #camera {
+    position: absolute;
+    inset: 0;
+    width: 1676px;
+    height: 956px;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* Warm Ventura/Sequoia wave wallpaper */
+  .wallpaper {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 92% 72% at 14% 12%, #6cb2f2 0%, rgba(108, 178, 242, 0.45) 38%, transparent 72%),
+      radial-gradient(ellipse 80% 75% at 88% 18%, #5b9be6 0%, rgba(91, 155, 230, 0.25) 45%, transparent 75%),
+      radial-gradient(ellipse 95% 80% at 54% 88%, #df6d27 0%, #f19b38 42%, #f9c65c 76%, #66a3e6 100%);
+  }
+  .wallpaper::before {
+    content: "";
+    position: absolute;
+    width: 1550px;
+    height: 1080px;
+    left: -180px;
+    top: 120px;
+    border-radius: 48% 52% 45% 55% / 60% 42% 58% 40%;
+    background: linear-gradient(138deg, #ffdf6d 0%, #f69c31 44%, #cf4a18 82%, #7d2410 100%);
+    transform: rotate(-14deg);
+    box-shadow: 0 -24px 90px rgba(255, 224, 130, 0.35), inset 0 28px 65px rgba(255, 246, 195, 0.42);
+    opacity: 0.92;
+  }
+  .wallpaper::after {
+    content: "";
+    position: absolute;
+    width: 1260px;
+    height: 820px;
+    right: -240px;
+    bottom: -220px;
+    border-radius: 52% 48% 60% 40% / 55% 58% 42% 45%;
+    background: linear-gradient(155deg, #ffd059 0%, #ef8428 48%, #b93c14 100%);
+    transform: rotate(19deg);
+    box-shadow: inset 0 18px 50px rgba(255, 238, 175, 0.38), -30px -20px 80px rgba(130, 35, 10, 0.28);
+    opacity: 0.88;
+  }
+
+  /* macOS Menu Bar */
+  #menubar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 32px;
+    background: rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(22px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    color: rgba(255, 255, 255, 0.96);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    z-index: 40;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+  .mb-left, .mb-right { display: flex; align-items: center; gap: 16px; }
+  .mb-bold { font-weight: 700; }
+  .mb-notch {
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 196px; height: 30px;
+    background: #0d0e11;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    z-index: 45;
+  }
+  .mb-ps-icon {
+    width: 18px; height: 14px;
+    display: inline-flex; align-items: center; gap: 2px;
+  }
+  .mb-ps-icon span {
+    display: block; height: 12px; border-radius: 2.5px;
+    border: 1.6px solid rgba(255,255,255,0.95);
+  }
+  .mb-ps-icon span:first-child { width: 8px; background: rgba(255,255,255,0.92); }
+  .mb-ps-icon span:last-child { width: 7px; }
+
+  /* macOS Dock */
+  #dock {
+    position: absolute;
+    bottom: 12px; left: 50%;
+    transform: translateX(-50%);
+    height: 68px; padding: 8px 14px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(26px);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+    display: flex; align-items: center; gap: 11px;
+    z-index: 40;
+  }
+  .dock-icon {
+    width: 48px; height: 48px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: white;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.22), inset 0 1px 1px rgba(255,255,255,0.45);
+    position: relative;
+  }
+  .dock-dot {
+    position: absolute; bottom: -6px;
+    width: 4px; height: 4px; border-radius: 50%;
+    background: rgba(255,255,255,0.92);
+  }
+  .dock-sep { width: 1px; height: 36px; background: rgba(255,255,255,0.34); margin: 0 2px; }
+
+  /* Mock macOS Windows */
+  .mac-window {
+    position: absolute;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow:
+      0 22px 52px rgba(0, 0, 0, 0.28),
+      0 4px 14px rgba(0, 0, 0, 0.14),
+      0 0 0 0.75px rgba(255, 255, 255, 0.22) inset;
+    will-change: left, top, width, height, transform, opacity;
+  }
+  .traffic-lights { display: flex; align-items: center; gap: 7px; }
+  .tl { width: 12px; height: 12px; border-radius: 50%; }
+  .tl-r { background: #ff5f57; }
+  .tl-y { background: #febc2e; }
+  .tl-g { background: #28c840; }
+
+  /* Window 1: Docs */
+  #win-docs { background: #ffffff; color: #1d1d1f; z-index: 10; }
+  .chrome-top {
+    height: 38px; background: #23252a;
+    display: flex; align-items: center; padding: 0 14px; gap: 14px;
+    color: rgba(255,255,255,0.86); font-size: 12px;
+  }
+  .chrome-tab {
+    background: #34373f; color: #ffffff;
+    padding: 6px 14px; border-radius: 8px 8px 0 0; margin-top: 8px;
+    font-weight: 500; display: flex; align-items: center; gap: 7px; white-space: nowrap;
+  }
+  .chrome-tab.inactive { background: transparent; color: rgba(255,255,255,0.58); }
+  .chrome-urlbar {
+    height: 34px; background: #f5f6f8; border-bottom: 1px solid #e5e7eb;
+    display: flex; align-items: center; padding: 0 14px; gap: 10px;
+    font-size: 12px; color: #555963;
+  }
+  .url-pill {
+    flex: 1; background: #ffffff; border: 1px solid #e1e4ea; border-radius: 14px;
+    padding: 3px 12px; font-size: 11.5px; color: #3f434c;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .docs-header {
+    padding: 16px 26px 12px; border-bottom: 1px solid #f0f1f4;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .docs-title { font-size: 16px; font-weight: 600; color: #1b1d22; display: flex; align-items: center; gap: 9px; }
+  .docs-badge { background: #2f7cf6; color: white; font-size: 12px; font-weight: 600; padding: 6px 16px; border-radius: 16px; }
+  .docs-body { padding: 26px 32px; line-height: 1.62; font-size: 15px; color: #2e3138; }
+  .docs-body h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 14px; color: #14161a; }
+  .docs-body p { margin-bottom: 14px; }
+  .docs-caret { display: inline-block; width: 2px; height: 17px; background: #2f7cf6; vertical-align: -2px; margin-left: 2px; }
+
+  /* Window 2: Notes */
+  #win-notes { background: #1c1d20; color: #f4f4f6; z-index: 12; }
+  .notes-top {
+    height: 40px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .notes-actions { color: rgba(255,255,255,0.55); font-size: 16px; display: flex; gap: 12px; }
+  .notes-body { padding: 18px 24px; }
+  .notes-date { font-size: 11px; color: rgba(255,255,255,0.42); text-align: center; margin-bottom: 12px; }
+  .notes-body h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 14px; }
+  .note-row {
+    display: flex; align-items: center; gap: 11px; padding: 7px 0;
+    font-size: 14.5px; color: rgba(255,255,255,0.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chk {
+    width: 18px; height: 18px; border-radius: 50%; border: 1.7px solid rgba(255,255,255,0.34);
+    flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+  }
+  .chk.done { background: #f5b942; border-color: #f5b942; color: #1c1d20; }
+
+  /* Window 3: Studio Photos */
+  #win-studio { background: #17181c; color: #ffffff; z-index: 14; }
+  .studio-top {
+    height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 14px;
+    background: #1d1e24; border-bottom: 1px solid rgba(255,255,255,0.07);
+  }
+  .studio-title { font-size: 13.5px; font-weight: 600; line-height: 1.15; }
+  .studio-sub { font-size: 11px; color: rgba(255,255,255,0.48); }
+  .studio-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr);
+    gap: 4px; padding: 4px; height: calc(100% - 44px);
+  }
+  .photo-tile { border-radius: 6px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .tile-1 { background: linear-gradient(140deg, #ff3e9d 0%, #6f3df2 52%, #24c6dc 100%); }
+  .tile-2 { background: linear-gradient(145deg, #ff9966 0%, #ff5e62 55%, #f9d423 100%); }
+  .tile-3 { background: linear-gradient(135deg, #ffd200 0%, #f7971e 65%, #302b63 100%); }
+  .tile-4 { background: linear-gradient(145deg, #e0eafc 0%, #cfdef3 50%, #98b4d4 100%); }
+  .tile-5 { background: linear-gradient(135deg, #fceabb 0%, #f8b500 100%); }
+  .tile-6 { background: linear-gradient(145deg, #2b5876 0%, #4e4376 55%, #e57a44 100%); }
+  .tile-art {
+    width: 58%; height: 58%; border-radius: 50%;
+    background: rgba(255,255,255,0.22);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.22), inset 0 2px 6px rgba(255,255,255,0.45);
+  }
+  .tile-art.sq { border-radius: 16px; transform: rotate(-8deg); }
+  .tile-art.pill { width: 64%; height: 34%; border-radius: 999px; transform: rotate(-18deg); }
+
+  /* WebGL2 Liquid Metaball Overlay */
+  #metaball-canvas {
+    position: absolute; inset: 0; width: 1676px; height: 956px;
+    pointer-events: none; z-index: 30;
+  }
+
+  /* Cursor + Shift badge */
+  #cursor-wrap { position: absolute; left: 0; top: 0; z-index: 60; pointer-events: none; }
+  #shift-pill {
+    position: absolute; left: 24px; top: 16px;
+    background: rgba(24, 20, 16, 0.88); color: #ffd89b;
+    border: 1px solid rgba(255, 198, 112, 0.58);
+    border-radius: 7px; padding: 3px 9px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.32); white-space: nowrap; opacity: 0;
+  }
+
+  /* Dual-Monitor Stage (Chapter 4: Cross-Display Carry) */
+  #dual-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 48;
+  }
+  .dual-monitors {
+    position: relative;
+    width: 1740px;
+    height: 620px;
+    transform: translateY(-20px);
+  }
+  .mon-shell {
+    position: absolute;
+    top: 0;
+    width: 842px;
+    height: 540px;
+    border-radius: 20px;
+    background: #0d0e11;
+    padding: 10px;
+    box-shadow: 0 34px 72px rgba(26, 20, 12, 0.28), 0 0 0 1px rgba(255,255,255,0.22) inset;
+  }
+  .mon-shell.left { left: 0; }
+  .mon-shell.right { right: 0; }
+  .mon-screen {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .mon-stand {
+    position: absolute;
+    bottom: -52px; left: 50%; transform: translateX(-50%);
+    width: 120px; height: 52px;
+    background: linear-gradient(180deg, #b8b3aa 0%, #dcd7ce 60%, #a5a098 100%);
+    clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
+  }
+  .mon-base {
+    position: absolute;
+    bottom: -60px; left: 50%; transform: translateX(-50%);
+    width: 220px; height: 10px; border-radius: 6px;
+    background: linear-gradient(180deg, #e5e0d8 0%, #aba69e 100%);
+    box-shadow: 0 12px 24px rgba(26,20,12,0.22);
+  }
+  .mon-label {
+    position: absolute; top: 14px; left: 16px;
+    background: rgba(18, 18, 22, 0.52); backdrop-filter: blur(12px);
+    color: rgba(255,255,255,0.92); font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; z-index: 10;
+  }
+  #dual-win {
+    position: absolute;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.34), 0 0 0 1.5px rgba(255, 200, 120, 0.45);
+    overflow: hidden;
+    z-index: 30;
+  }
+  .dual-win-bar {
+    height: 26px; background: #23252a; padding: 0 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dual-win-bar .tl { width: 9px; height: 9px; }
+  .dual-win-body { padding: 18px 20px; color: #1f2228; }
+  .dual-win-body h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+  .dual-line { height: 9px; border-radius: 5px; background: #e6e8ee; margin-bottom: 9px; }
+
+  /* Floating keycap HUD */
+  #keycap-hud {
+    position: absolute;
+    bottom: 84px; left: 50%;
+    transform: translateX(-50%) scale(0.92);
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: 16px;
+    background: rgba(20, 20, 24, 0.82);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.20);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.34);
+    z-index: 75; opacity: 0;
+  }
+  .kc {
+    min-width: 36px; height: 36px; padding: 0 10px; border-radius: 9px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.10) 100%);
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #ffffff; font-size: 17px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.24);
+  }
+  .kc-label { color: rgba(255,255,255,0.92); font-size: 14px; font-weight: 500; margin-left: 6px; padding-right: 4px; }
+
+  /* Bottom studio chapter caption */
+  #chapter-bar {
+    position: absolute;
+    bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 18px; border-radius: 999px;
+    background: rgba(24, 21, 18, 0.88); color: #faf6f0;
+    font-size: 14px; font-weight: 500; letter-spacing: -0.01em;
+    box-shadow: 0 10px 26px rgba(24, 18, 12, 0.22);
+    z-index: 80;
+  }
+  #chapter-badge {
+    background: linear-gradient(135deg, #ffb84d 0%, #f58220 100%);
+    color: #1b150e; font-weight: 700; font-size: 12px; padding: 2px 9px; border-radius: 999px;
+  }
+
+  /* End Card (MAS-accurate!) */
+  #end-card {
+    position: absolute; inset: 0;
+    background: rgba(18, 16, 14, 0.64);
+    backdrop-filter: blur(22px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 85; opacity: 0; pointer-events: none;
+  }
+  #end-card img {
+    width: 118px; height: 118px; border-radius: 26px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45); margin-bottom: 22px;
+  }
+  #end-card h1 { font-size: 56px; font-weight: 750; letter-spacing: -0.03em; color: #ffffff; margin-bottom: 10px; }
+  #end-card p { font-size: 22px; color: rgba(255, 255, 255, 0.82); font-weight: 450; margin-bottom: 26px; }
+  .end-pills { display: flex; gap: 10px; }
+  .end-pill {
+    padding: 7px 15px; border-radius: 999px;
+    background: rgba(255, 196, 118, 0.16);
+    border: 1px solid rgba(255, 196, 118, 0.42);
+    color: #ffe3b8; font-size: 13.5px; font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- Single-Display MacBook Frame (Chapters 1, 2, 3, & End Card) -->
+  <div id="macbook-frame">
+    <div id="screen-clip">
+      <div id="camera">
+        <div class="wallpaper"></div>
+
+        <div id="menubar">
+          <div class="mb-left">
+            <span style="font-size:15px;"></span>
+            <span class="mb-bold">PaneShift</span>
+            <span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+          </div>
+          <div class="mb-right">
+            <span class="mb-ps-icon"><span></span><span></span></span>
+            <span>Wi-Fi</span><span>100%</span><span>Thu 31 Dec 1:54 PM</span>
+          </div>
+        </div>
+        <div class="mb-notch"></div>
+
+        <!-- Window 1: Docs -->
+        <div id="win-docs" class="mac-window">
+          <div class="chrome-top">
+            <div class="traffic-lights"><span class="tl tl-r"></span><span class="tl tl-y"></span><span class="tl tl-g"></span></div>
+            <div class="chrome-tab">
+              <span style="width:8px;height:8px;border-radius:2px;background:#4c8df6;display:inline-block;"></span>
+              January launch notes
+            </div>
+            <div class="chrome-tab inactive">Wait Workshop</div>
+          </div>
+          <div class="chrome-urlbar">
+            <span>←</span><span>→</span><span>↻</span>
+            <div class="url-pill">docs.waitworkshop.app/paneshift</div>
+          </div>
+          <div class="docs-header">
+            <div class="docs-title">
+              <span style="width:18px;height:22px;border-radius:3px;background:#2f7cf6;display:inline-block;"></span>
+              January launch notes
+            </div>
+            <div class="docs-badge">Share</div>
+          </div>
+          <div class="docs-body">
+            <h1>Hello, PaneShift</h1>
+            <p>Snap windows to halves, thirds, two-thirds, and quarters on any monitor with clean Apple-native shortcuts.</p>
+            <p>Hold Shift while dragging to pull windows flush beside any visible neighbor with a liquid golden metaball guide.</p>
+            <p>100% Mac App Store sandboxed — zero Accessibility permissions, zero telemetry.<span class="docs-caret"></span></p>
+          </div>
+        </div>
+
+        <!-- Window 2: Notes -->
+        <div id="win-notes" class="mac-window">
+          <div class="notes-top">
+            <div class="traffic-lights"><span class="tl tl-r"></span><span class="tl tl-y"></span><span class="tl tl-g"></span></div>
+            <div class="notes-actions"><span>＋</span><span>↑</span></div>
+          </div>
+          <div class="notes-body">
+            <div class="notes-date">31 December 2026 at 1:54 PM</div>
+            <h2>PaneShift Checklist</h2>
+            <div class="note-row"><span class="chk done">✓</span> 100% Mac App Store Sandboxed</div>
+            <div class="note-row"><span class="chk done">✓</span> Edge snapping ½ · ⅓ · ⅔ &amp; quarters</div>
+            <div class="note-row"><span class="chk done">✓</span> Shift + Drag golden metaball snap</div>
+            <div class="note-row"><span class="chk done">✓</span> Multi-monitor carry with ⌃⌥⌘←/→</div>
+            <div class="note-row"><span class="chk"></span> Zero Accessibility prompts</div>
+          </div>
+        </div>
+
+        <!-- Window 3: Studio -->
+        <div id="win-studio" class="mac-window">
+          <div class="studio-top">
+            <div class="traffic-lights"><span class="tl tl-r"></span><span class="tl tl-y"></span><span class="tl tl-g"></span></div>
+            <div>
+              <div class="studio-title">Studio</div>
+              <div class="studio-sub">6 assets</div>
+            </div>
+          </div>
+          <div class="studio-grid">
+            <div class="photo-tile tile-1"><div class="tile-art"></div></div>
+            <div class="photo-tile tile-2"><div class="tile-art sq"></div></div>
+            <div class="photo-tile tile-3"><div class="tile-art pill"></div></div>
+            <div class="photo-tile tile-4"><div class="tile-art sq"></div></div>
+            <div class="photo-tile tile-5"><div class="tile-art"></div></div>
+            <div class="photo-tile tile-6"><div class="tile-art pill"></div></div>
+          </div>
+        </div>
+
+        <canvas id="metaball-canvas" width="1676" height="956"></canvas>
+
+        <div id="dock">
+          <div class="dock-icon" style="background:linear-gradient(180deg,#59b5ff,#2478f0);">F<span class="dock-dot"></span></div>
+          <div class="dock-icon" style="background:linear-gradient(180deg,#7ee8fa,#3598db);">S</div>
+          <div class="dock-icon" style="background:linear-gradient(180deg,#5b9df9,#2665e8);">D<span class="dock-dot"></span></div>
+          <div class="dock-icon" style="background:linear-gradient(180deg,#ffe066,#f2aa24);color:#231b0e;">N<span class="dock-dot"></span></div>
+          <div class="dock-icon" style="background:linear-gradient(135deg,#ff5e8e,#ff9d42,#48c6ef);">✦<span class="dock-dot"></span></div>
+          <div class="dock-icon" style="background:linear-gradient(180deg,#49e07a,#1db954);">♫</div>
+          <div class="dock-sep"></div>
+          <div class="dock-icon" style="background:linear-gradient(180deg,#6bc0ff,#2f80ed);">📁</div>
+        </div>
+
+        <div id="cursor-wrap">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <path d="M4 2.5L4 23L9.4 17.8L13.3 25.5L16.5 23.9L12.6 16.2L19.8 16.2L4 2.5Z" fill="#111215" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <div id="shift-pill">⇧ Shift</div>
+        </div>
+      </div>
+
+      <!-- End Card inside screen -->
+      <div id="end-card">
+        <img id="app-icon-img" alt="PaneShift icon">
+        <h1>PaneShift</h1>
+        <p>Fast keyboard snapping &amp; magnetic drag-to-snap for macOS</p>
+        <div class="end-pills">
+          <span class="end-pill">100% App Sandbox</span>
+          <span class="end-pill">Zero Accessibility Needed</span>
+          <span class="end-pill">½ · ⅓ · ⅔ &amp; Quarters</span>
+          <span class="end-pill">⇧ + Drag Magnetic Snap</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dual-Monitor Stage (Chapter 4: Cross-Display Carry) -->
+  <div id="dual-stage">
+    <div class="dual-monitors">
+      <div class="mon-shell left">
+        <div class="mon-screen">
+          <div class="wallpaper"></div>
+          <div class="mon-label">Display 1</div>
+        </div>
+        <div class="mon-stand"></div>
+        <div class="mon-base"></div>
+      </div>
+      <div class="mon-shell right">
+        <div class="mon-screen">
+          <div class="wallpaper"></div>
+          <div class="mon-label">Display 2</div>
+        </div>
+        <div class="mon-stand"></div>
+        <div class="mon-base"></div>
+      </div>
+      <div id="dual-win">
+        <div class="dual-win-bar"><span class="tl tl-r"></span><span class="tl tl-y"></span><span class="tl tl-g"></span></div>
+        <div class="dual-win-body">
+          <h3>Hello, PaneShift</h3>
+          <div class="dual-line" style="width:92%;"></div>
+          <div class="dual-line" style="width:78%;"></div>
+          <div class="dual-line" style="width:86%;"></div>
+          <div class="dual-line" style="width:62%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared Keycap HUD & Bottom Chapter Bar -->
+  <div id="keycap-hud"></div>
+  <div id="chapter-bar">
+    <span id="chapter-badge">1 / 4</span>
+    <span id="chapter-text">Edge snapping &amp; width cycling — ½ · ⅓ · ⅔ on any screen</span>
+  </div>
+</div>
+
+<script>
+// ==================== WebGL2 Metaball SDF Shader ====================
+const canvas = document.getElementById("metaball-canvas");
+const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true });
+
+const vsSrc = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+`;
+
+const fsSrc = `#version 300 es
+precision highp float;
+uniform vec2 uResolution;
+uniform int uRectCount;
+uniform vec4 uRects[6];
+uniform float uAlpha;
+uniform float uSmoothK;
+uniform float uEmphasis;
+uniform vec4 uGhost;
+uniform float uGhostAlpha;
+out vec4 fragColor;
+
+float sdRoundedBox(vec2 p, vec2 b, float r) {
+  float cr = min(r, min(b.x, b.y));
+  vec2 q = abs(p) - b + cr;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cr;
+}
+
+float smin(float a, float b, float k) {
+  if (k <= 0.001) return min(a, b);
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y);
+  vec4 accum = vec4(0.0);
+
+  vec3 warmCore = vec3(1.00, 0.76, 0.44);
+  vec3 warmRim  = vec3(1.00, 0.93, 0.78);
+  vec3 warmHalo = vec3(1.00, 0.58, 0.16);
+  float borderPad = 8.0;
+  float cornerR = 12.0;
+
+  if (uRectCount > 0 && uAlpha > 0.003) {
+    float dOuter = 1e6;
+    float dInner = 1e6;
+    for (int i = 0; i < 6; ++i) {
+      if (i >= uRectCount) break;
+      vec2 c = uRects[i].xy;
+      vec2 hs = uRects[i].zw;
+      float dPad = sdRoundedBox(p - c, hs + vec2(borderPad), cornerR + borderPad * 0.65);
+      dOuter = (i == 0) ? dPad : smin(dOuter, dPad, uSmoothK);
+      float dIn = sdRoundedBox(p - c, hs - vec2(0.5), cornerR);
+      dInner = min(dInner, dIn);
+    }
+
+    float outsideCutout = smoothstep(-0.5, 0.95, dInner);
+    float outerShell = (1.0 - smoothstep(-0.75, 0.85, dOuter)) * outsideCutout;
+    float outerRim = exp(-pow(dOuter / 1.2, 2.0)) * outsideCutout;
+    float halo = exp(-max(dOuter, 0.0) * 0.12) * smoothstep(-1.0, 1.5, dOuter) * outsideCutout;
+
+    float insideEdgeDist = max(-dInner, 0.0);
+    float insideMask = 1.0 - smoothstep(-0.5, 0.75, dInner);
+    float innerRim = exp(-pow((insideEdgeDist - 1.1) / 1.4, 2.0)) * insideMask;
+
+    float boost = 1.0 + uEmphasis * 0.30;
+    float shellA = outerShell * (0.56 + uEmphasis * 0.16);
+    float rimA = clamp((outerRim * 0.92 + innerRim * 0.78) * boost, 0.0, 1.0);
+    float haloA = halo * (0.32 + uEmphasis * 0.14);
+
+    float a = clamp(shellA + rimA * 0.75 + haloA, 0.0, 0.96) * uAlpha;
+    vec3 rgb = (warmCore * shellA + warmRim * rimA + warmHalo * haloA) * uAlpha;
+    rgb = min(rgb, vec3(a));
+    accum = vec4(rgb, a);
+  }
+
+  if (uGhostAlpha > 0.003 && uGhost.z > 10.0) {
+    float dG = sdRoundedBox(p - uGhost.xy, uGhost.zw, cornerR);
+    float outline = exp(-pow(dG / 1.45, 2.0));
+    float fill = (1.0 - smoothstep(-0.75, 0.75, dG)) * 0.09;
+    float ga = clamp((outline * 0.78 + fill) * uGhostAlpha, 0.0, 0.86);
+    vec3 gcol = mix(warmCore, warmRim, outline) * ga;
+    accum.rgb = gcol + accum.rgb * (1.0 - ga);
+    accum.a   = ga   + accum.a   * (1.0 - ga);
+  }
+
+  fragColor = accum;
+}
+`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const vbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const locPos = gl.getAttribLocation(prog, "aPos");
+gl.enableVertexAttribArray(locPos);
+gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+const U = {
+  res: gl.getUniformLocation(prog, "uResolution"),
+  count: gl.getUniformLocation(prog, "uRectCount"),
+  rects: gl.getUniformLocation(prog, "uRects"),
+  alpha: gl.getUniformLocation(prog, "uAlpha"),
+  smoothK: gl.getUniformLocation(prog, "uSmoothK"),
+  emphasis: gl.getUniformLocation(prog, "uEmphasis"),
+  ghost: gl.getUniformLocation(prog, "uGhost"),
+  ghostAlpha: gl.getUniformLocation(prog, "uGhostAlpha"),
+};
+
+function drawMetaballs({ rects = [], alpha = 0, smoothK = 22, emphasis = 0, ghost = null, ghostAlpha = 0 }) {
+  gl.viewport(0, 0, 1676, 956);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  if (alpha <= 0.003 && ghostAlpha <= 0.003) return;
+  gl.useProgram(prog);
+  gl.uniform2f(U.res, 1676, 956);
+  gl.uniform1i(U.count, Math.min(6, rects.length));
+  const flat = new Float32Array(24);
+  for (let i = 0; i < Math.min(6, rects.length); i++) {
+    const r = rects[i];
+    flat[i * 4 + 0] = r.x + r.w * 0.5;
+    flat[i * 4 + 1] = r.y + r.h * 0.5;
+    flat[i * 4 + 2] = r.w * 0.5;
+    flat[i * 4 + 3] = r.h * 0.5;
+  }
+  gl.uniform4fv(U.rects, flat);
+  gl.uniform1f(U.alpha, alpha);
+  gl.uniform1f(U.smoothK, smoothK);
+  gl.uniform1f(U.emphasis, emphasis);
+  if (ghost) {
+    gl.uniform4f(U.ghost, ghost.x + ghost.w * 0.5, ghost.y + ghost.h * 0.5, ghost.w * 0.5, ghost.h * 0.5);
+    gl.uniform1f(U.ghostAlpha, ghostAlpha);
+  } else {
+    gl.uniform4f(U.ghost, 0, 0, 0, 0);
+    gl.uniform1f(U.ghostAlpha, 0);
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ==================== Helpers ====================
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeInOutCubic = (t) => { t = clamp01(t); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2; };
+const easeOutBack = (t) => { t = clamp01(t); const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+const lerpRect = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
+const seg = (t, t0, t1) => clamp01((t - t0) / (t1 - t0));
+
+const elMacBook = document.getElementById("macbook-frame");
+const elDualStage = document.getElementById("dual-stage");
+const elDualWin = document.getElementById("dual-win");
+const elDocs = document.getElementById("win-docs");
+const elNotes = document.getElementById("win-notes");
+const elStudio = document.getElementById("win-studio");
+const elCamera = document.getElementById("camera");
+const elCursorWrap = document.getElementById("cursor-wrap");
+const elShiftPill = document.getElementById("shift-pill");
+const elKeycapHud = document.getElementById("keycap-hud");
+const elChapterBadge = document.getElementById("chapter-badge");
+const elChapterText = document.getElementById("chapter-text");
+const elChapterBar = document.getElementById("chapter-bar");
+const elEndCard = document.getElementById("end-card");
+
+function applyWindow(el, r, opacity = 1, extraTransform = "") {
+  el.style.left = `${r.x.toFixed(2)}px`;
+  el.style.top = `${r.y.toFixed(2)}px`;
+  el.style.width = `${r.w.toFixed(2)}px`;
+  el.style.height = `${r.h.toFixed(2)}px`;
+  el.style.opacity = `${clamp01(opacity).toFixed(3)}`;
+  el.style.transform = extraTransform;
+}
+
+function setKeycap(keys, label, alpha) {
+  if (alpha <= 0.01) { elKeycapHud.style.opacity = "0"; return; }
+  const html = keys.map(k => `<span class="kc">${k}</span>`).join("") + `<span class="kc-label">${label}</span>`;
+  if (elKeycapHud.dataset.sig !== html) { elKeycapHud.innerHTML = html; elKeycapHud.dataset.sig = html; }
+  const sc = lerp(0.92, 1.0, easeOutCubic(alpha));
+  elKeycapHud.style.opacity = alpha.toFixed(3);
+  elKeycapHud.style.transform = `translateX(-50%) scale(${sc.toFixed(3)})`;
+}
+
+// ==================== Layout Coordinates ====================
+const R_CENTER      = { x: 358, y: 120, w: 960, h: 640 };
+const R_LEFT_HALF   = { x: 16,  y: 46,  w: 816, h: 808 };
+const R_LEFT_THIRD  = { x: 16,  y: 46,  w: 540, h: 808 };
+const R_RIGHT_HALF  = { x: 844, y: 46,  w: 816, h: 808 };
+const R_RIGHT_2_3   = { x: 568, y: 46,  w: 1092, h: 808 };
+const R_TOP_RIGHT_Q = { x: 844, y: 46,  w: 816, h: 398 };
+const R_BOT_RIGHT_Q = { x: 844, y: 456, w: 816, h: 398 };
+
+// Floating Bento workspace coordinates for Chapter 3 (Shift + Drag magnetic snap!)
+const B_DOCS         = { x: 144,  y: 84,  w: 720, h: 744 };
+const B_NOTES_START  = { x: 1038, y: 108, w: 510, h: 366 };
+const B_NOTES_FUSED  = { x: 876,  y: 84,  w: 656, h: 366 };
+const B_STUDIO_START = { x: 1074, y: 536, w: 500, h: 344 };
+const B_STUDIO_FUSED = { x: 876,  y: 462, w: 656, h: 366 };
+
+// Dual-monitor coordinates inside 1740x620 stage
+const DUAL_L_HALF = { x: 18,  y: 42, w: 400, h: 482 };
+const DUAL_R_HALF = { x: 916, y: 42, w: 400, h: 482 };
+const DUAL_R_MAX  = { x: 916, y: 42, w: 806, h: 482 };
+
+window.setAppIconDataURL = (url) => { document.getElementById("app-icon-img").src = url; };
+
+// ==================== Master Timeline (0.0s .. 20.0s) ====================
+window.renderAtTime = (t) => {
+  let docs = { ...R_CENTER }, docsOp = 1, docsTf = "";
+  let notes = { ...B_NOTES_START }, notesOp = 0, notesTf = "";
+  let studio = { ...B_STUDIO_START }, studioOp = 0, studioTf = "";
+
+  let camZoom = 1.0, camFocusX = 838, camFocusY = 478;
+  let curX = 1120, curY = 520, curOp = 0, shiftOp = 0;
+  let meta = { rects: [], alpha: 0, smoothK: 22, emphasis: 0, ghost: null, ghostAlpha: 0 };
+  let keycap = { keys: [], label: "", alpha: 0 };
+  let dualOp = 0, macOp = 1, endOp = 0;
+  let dualRect = { ...DUAL_L_HALF };
+
+  // ---------- CHAPTER 1 (0.0 - 5.0s): Edge Snapping & ½ · ⅓ · ⅔ Cycling ----------
+  if (t < 5.0) {
+    elChapterBadge.textContent = "1 / 4";
+    elChapterText.textContent = "Edge snapping & width cycling — ½ · ⅓ · ⅔ on any screen";
+
+    if (t < 0.65) {
+      const p = easeOutBack(seg(t, 0.05, 0.45));
+      docs = R_CENTER;
+      docsOp = clamp01(seg(t, 0.0, 0.25));
+      docsTf = `scale(${lerp(0.92, 1.0, p).toFixed(4)})`;
+    } else if (t < 1.70) {
+      const p = easeOutCubic(seg(t, 0.65, 0.90));
+      docs = lerpRect(R_CENTER, R_LEFT_HALF, p);
+      keycap = { keys: ["⌥", "⌘", "←"], label: "Snap Left ½", alpha: Math.sin(seg(t, 0.60, 1.60) * Math.PI) };
+    } else if (t < 2.75) {
+      const p = easeOutCubic(seg(t, 1.70, 1.95));
+      docs = lerpRect(R_LEFT_HALF, R_LEFT_THIRD, p);
+      keycap = { keys: ["⌥", "⌘", "←"], label: "Cycle Left ⅓", alpha: Math.sin(seg(t, 1.65, 2.65) * Math.PI) };
+    } else if (t < 3.85) {
+      const p = easeOutCubic(seg(t, 2.75, 3.02));
+      docs = lerpRect(R_LEFT_THIRD, R_RIGHT_HALF, p);
+      keycap = { keys: ["⌥", "⌘", "→"], label: "Snap Right ½", alpha: Math.sin(seg(t, 2.70, 3.75) * Math.PI) };
+    } else {
+      const p = easeOutCubic(seg(t, 3.85, 4.12));
+      docs = lerpRect(R_RIGHT_HALF, R_RIGHT_2_3, p);
+      keycap = { keys: ["⌥", "⌘", "→"], label: "Cycle Right ⅔", alpha: Math.sin(seg(t, 3.80, 4.88) * Math.PI) };
+    }
+  }
+
+  // ---------- CHAPTER 2 (5.0 - 9.0s): Top/Bottom & Quarter Bento Composition ----------
+  else if (t < 9.0) {
+    elChapterBadge.textContent = "2 / 4";
+    elChapterText.textContent = "Quarter snapping — ⌥⌘↑ & ⌥⌘↓ slice left or right panes cleanly";
+
+    if (t < 5.95) {
+      // Docs snaps Left ½; Notes appears center-right
+      const p = easeOutCubic(seg(t, 5.0, 5.28));
+      docs = lerpRect(R_RIGHT_2_3, R_LEFT_HALF, p);
+      notes = R_RIGHT_HALF;
+      notesOp = easeOutCubic(seg(t, 5.25, 5.65));
+      notesTf = `scale(${lerp(0.94, 1.0, notesOp).toFixed(4)})`;
+      keycap = { keys: ["⌥", "⌘", "←"], label: "Docs Left ½", alpha: Math.sin(seg(t, 5.0, 5.85) * Math.PI) };
+    } else if (t < 7.15) {
+      // Notes slices cleanly into Top-Right Quarter with ⌥⌘↑!
+      docs = R_LEFT_HALF;
+      notesOp = 1;
+      const p = easeOutCubic(seg(t, 5.95, 6.22));
+      notes = lerpRect(R_RIGHT_HALF, R_TOP_RIGHT_Q, p);
+      studio = R_RIGHT_HALF;
+      studioOp = easeOutCubic(seg(t, 6.60, 6.95));
+      keycap = { keys: ["⌥", "⌘", "↑"], label: "Top-Right Quarter", alpha: Math.sin(seg(t, 5.92, 7.02) * Math.PI) };
+    } else if (t < 8.45) {
+      // Studio slices cleanly into Bottom-Right Quarter with ⌥⌘↓!
+      docs = R_LEFT_HALF;
+      notes = R_TOP_RIGHT_Q;
+      notesOp = 1;
+      studioOp = 1;
+      const p = easeOutCubic(seg(t, 7.15, 7.42));
+      studio = lerpRect(R_RIGHT_HALF, R_BOT_RIGHT_Q, p);
+      keycap = { keys: ["⌥", "⌘", "↓"], label: "Bottom-Right Quarter", alpha: Math.sin(seg(t, 7.12, 8.32) * Math.PI) };
+    } else {
+      // Smoothly transition to floating desktop stage for Chapter 3
+      const p = easeInOutCubic(seg(t, 8.45, 8.98));
+      docs = lerpRect(R_LEFT_HALF, B_DOCS, p);
+      notes = lerpRect(R_TOP_RIGHT_Q, B_NOTES_START, p);
+      studio = lerpRect(R_BOT_RIGHT_Q, B_STUDIO_START, p);
+      notesOp = 1; studioOp = 1;
+    }
+  }
+
+  // ---------- CHAPTER 3 (9.0 - 15.0s): Shift + Drag Magnetic Snap + Golden Metaball Bridge ----------
+  else if (t < 15.0) {
+    elChapterBadge.textContent = "3 / 4";
+    elChapterText.textContent = "Hold ⇧ Shift + Drag — magnetic snap with liquid golden metaball guide";
+    docs = B_DOCS;
+    notesOp = 1; studioOp = 1; curOp = 1;
+
+    if (t < 9.55) {
+      const p = easeInOutCubic(seg(t, 9.0, 9.50));
+      curX = lerp(1360, B_NOTES_START.x + 210, p);
+      curY = lerp(620, B_NOTES_START.y + 18, p);
+      curOp = clamp01(seg(t, 9.0, 9.25));
+      shiftOp = easeOutCubic(seg(t, 9.32, 9.55));
+    } else if (t < 11.45) {
+      // Drag Notes toward Docs right edge -> camera zooms 1.44x onto liquid golden bridge!
+      const dragP = easeInOutCubic(seg(t, 9.55, 11.15));
+      notes = {
+        x: lerp(B_NOTES_START.x, B_DOCS.x + B_DOCS.w + 34, dragP),
+        y: lerp(B_NOTES_START.y, B_DOCS.y + 8, dragP),
+        w: B_NOTES_START.w, h: B_NOTES_START.h,
+      };
+      curX = notes.x + 210; curY = notes.y + 18; shiftOp = 1;
+
+      const zP = easeInOutCubic(seg(t, 9.65, 10.55));
+      camZoom = lerp(1.0, 1.44, zP);
+      camFocusX = lerp(838, 920, zP);
+      camFocusY = lerp(478, 290, zP);
+
+      const gapDist = Math.max(0, notes.x - (docs.x + docs.w));
+      const prox = clamp01(1 - (gapDist - 12) / 145);
+      if (prox > 0.02) {
+        meta = {
+          rects: [docs, notes],
+          alpha: 0.35 + 0.65 * Math.pow(prox, 0.6),
+          smoothK: 10 + 44 * Math.pow(prox, 0.72),
+          emphasis: 0.4 + 0.6 * prox,
+          ghost: B_NOTES_FUSED,
+          ghostAlpha: 0.25 + 0.55 * prox,
+        };
+      }
+    } else if (t < 12.25) {
+      // Release -> snap flush + golden weld pulse, pan down to Studio
+      const snapP = easeOutCubic(seg(t, 11.45, 11.65));
+      notes = lerpRect({ x: B_DOCS.x + B_DOCS.w + 34, y: B_DOCS.y + 8, w: B_NOTES_START.w, h: B_NOTES_START.h }, B_NOTES_FUSED, snapP);
+      curX = lerp(notes.x + 210, B_STUDIO_START.x + 210, easeInOutCubic(seg(t, 11.68, 12.25)));
+      curY = lerp(notes.y + 18, B_STUDIO_START.y + 20, easeInOutCubic(seg(t, 11.68, 12.25)));
+      shiftOp = 1 - easeOutCubic(seg(t, 11.45, 11.65)) + easeOutCubic(seg(t, 12.05, 12.25));
+
+      const panP = easeInOutCubic(seg(t, 11.72, 12.25));
+      camZoom = 1.44;
+      camFocusX = lerp(920, 960, panP);
+      camFocusY = lerp(290, 520, panP);
+
+      const weldP = seg(t, 11.45, 11.98);
+      const weldA = weldP < 0.2 ? weldP / 0.2 : Math.pow(1 - (weldP - 0.2) / 0.8, 2);
+      meta = { rects: [docs, notes], alpha: Math.max(0.25, weldA), smoothK: 24 + 8 * weldA, emphasis: weldA * 0.8 };
+    } else if (t < 13.85) {
+      // Drag Studio beneath Notes & beside Docs -> golden liquid bridge!
+      notes = B_NOTES_FUSED;
+      const dragP = easeInOutCubic(seg(t, 12.25, 13.55));
+      studio = {
+        x: lerp(B_STUDIO_START.x, B_NOTES_FUSED.x + 24, dragP),
+        y: lerp(B_STUDIO_START.y, B_NOTES_FUSED.y + B_NOTES_FUSED.h + 32, dragP),
+        w: B_STUDIO_START.w, h: B_STUDIO_START.h,
+      };
+      curX = studio.x + 210; curY = studio.y + 20; shiftOp = 1;
+      camZoom = 1.44; camFocusX = 960; camFocusY = 520;
+
+      const distY = Math.max(0, studio.y - (notes.y + notes.h));
+      const prox = clamp01(1 - (distY - 12) / 110);
+      meta = {
+        rects: [docs, notes, studio],
+        alpha: 0.42 + 0.58 * Math.pow(prox, 0.6),
+        smoothK: 14 + 42 * Math.pow(prox, 0.7),
+        emphasis: 0.45 + 0.55 * prox,
+        ghost: B_STUDIO_FUSED,
+        ghostAlpha: 0.28 + 0.55 * prox,
+      };
+    } else {
+      // Snap Studio flush -> golden weld pulse + zoom back to 1.0x!
+      notes = B_NOTES_FUSED;
+      const snapP = easeOutCubic(seg(t, 13.85, 14.04));
+      studio = lerpRect(
+        { x: B_NOTES_FUSED.x + 24, y: B_NOTES_FUSED.y + B_NOTES_FUSED.h + 32, w: B_STUDIO_START.w, h: B_STUDIO_START.h },
+        B_STUDIO_FUSED, snapP
+      );
+      curX = studio.x + 210; curY = studio.y + 20;
+      shiftOp = 1 - easeOutCubic(seg(t, 13.85, 14.02));
+
+      const outP = easeInOutCubic(seg(t, 14.08, 14.92));
+      camZoom = lerp(1.44, 1.0, outP);
+      camFocusX = lerp(960, 838, outP);
+      camFocusY = lerp(520, 478, outP);
+
+      const weldP = seg(t, 13.85, 14.65);
+      const weldA = weldP < 0.18 ? weldP / 0.18 : Math.pow(1 - (weldP - 0.18) / 0.82, 2.2);
+      meta = { rects: [docs, notes, studio], alpha: clamp01(weldA), smoothK: 24 + 8 * weldA, emphasis: weldA * 0.85 };
+    }
+  }
+
+  // ---------- CHAPTER 4 (15.0 - 18.0s): Multi-Monitor Cross-Display Carry ----------
+  else if (t < 18.0) {
+    elChapterBadge.textContent = "4 / 4";
+    elChapterText.textContent = "Multi-monitor flow — ⌃⌥⌘←/→ carries snapped widths across displays";
+    docs = B_DOCS; notes = B_NOTES_FUSED; studio = B_STUDIO_FUSED;
+    notesOp = 1; studioOp = 1;
+
+    const fadeIn = easeOutCubic(seg(t, 15.0, 15.32));
+    const fadeOut = easeOutCubic(seg(t, 17.65, 18.0));
+    dualOp = clamp01(fadeIn * (1 - fadeOut));
+    macOp = clamp01(1 - fadeIn + fadeOut);
+
+    if (t < 16.45) {
+      const p = easeInOutCubic(seg(t, 15.52, 16.05));
+      dualRect = lerpRect(DUAL_L_HALF, DUAL_R_HALF, p);
+      keycap = { keys: ["⌃", "⌥", "⌘", "→"], label: "Move to Display 2 (keeps ½)", alpha: Math.sin(seg(t, 15.42, 16.42) * Math.PI) };
+    } else {
+      const p = easeOutCubic(seg(t, 16.55, 16.92));
+      dualRect = lerpRect(DUAL_R_HALF, DUAL_R_MAX, p);
+      keycap = { keys: ["⌥", "⌘", "F"], label: "Maximize on Display 2", alpha: Math.sin(seg(t, 16.48, 17.55) * Math.PI) };
+    }
+  }
+
+  // ---------- CHAPTER 5 (18.0 - 20.0s): Clean MAS Storefront End Card ----------
+  else {
+    docs = B_DOCS; notes = B_NOTES_FUSED; studio = B_STUDIO_FUSED;
+    notesOp = 1; studioOp = 1;
+    endOp = easeOutCubic(seg(t, 18.05, 18.55));
+    elChapterBar.style.opacity = `${(1 - endOp).toFixed(3)}`;
+  }
+  if (t < 18.0) { elChapterBar.style.opacity = "1"; }
+
+  // Apply single-display scene
+  elMacBook.style.opacity = macOp.toFixed(3);
+  applyWindow(elDocs, docs, docsOp, docsTf);
+  applyWindow(elNotes, notes, notesOp, notesTf);
+  applyWindow(elStudio, studio, studioOp, studioTf);
+
+  const tx = 838 - camFocusX * camZoom;
+  const ty = 478 - camFocusY * camZoom;
+  elCamera.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${camZoom.toFixed(4)})`;
+
+  elCursorWrap.style.opacity = `${clamp01(curOp).toFixed(3)}`;
+  elCursorWrap.style.transform = `translate(${curX.toFixed(2)}px, ${curY.toFixed(2)}px)`;
+  elShiftPill.style.opacity = `${clamp01(shiftOp).toFixed(3)}`;
+
+  // Apply dual-monitor stage
+  elDualStage.style.opacity = dualOp.toFixed(3);
+  applyWindow(elDualWin, dualRect, dualOp);
+
+  setKeycap(keycap.keys, keycap.label, keycap.alpha);
+  elEndCard.style.opacity = `${clamp01(endOp).toFixed(3)}`;
+
+  drawMetaballs(meta);
+};
+
+window.renderAtTime(10.8);
+</script>
+</body>
+</html>
