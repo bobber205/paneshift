@@ -39,9 +39,15 @@ enum BridgeError: Error, LocalizedError {
 /// Abstraction over how window moves are executed, keeping `WindowMover` testable and decoupled.
 protocol WindowMovingBackend: AnyObject {
     func status(promptIfNeeded: Bool) -> BridgeStatus
-    func move(appName: String, to frame: CGRect) -> Result<TimeInterval, BridgeError>
+    func move(appName: String, to frame: CGRect, sourceFrame: CGRect?) -> Result<TimeInterval, BridgeError>
     func installHelperShortcut() -> Bool
     func openAutomationSettings()
+}
+
+extension WindowMovingBackend {
+    func move(appName: String, to frame: CGRect) -> Result<TimeInterval, BridgeError> {
+        move(appName: appName, to: frame, sourceFrame: nil)
+    }
 }
 
 /// 100% App Sandbox–compliant window-moving backend using `com.apple.security.scripting-targets`
@@ -97,8 +103,8 @@ final class ShortcutsBridge: WindowMovingBackend {
         return .needsShortcutInstall
     }
 
-    func move(appName: String, to frame: CGRect) -> Result<TimeInterval, BridgeError> {
-        let payload = ShortcutMovePayload(app: appName, frame: frame)
+    func move(appName: String, to frame: CGRect, sourceFrame: CGRect? = nil) -> Result<TimeInterval, BridgeError> {
+        let payload = ShortcutMovePayload(app: appName, frame: frame, sourceFrame: sourceFrame)
         let json: String
         do {
             json = try payload.jsonString()

@@ -4,6 +4,8 @@ import Foundation
 public enum PaneAction: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
     case moveLeft
     case moveRight
+    case snapTop
+    case snapBottom
     case maximize
     case moveLeftMaximize
     case moveRightMaximize
@@ -12,34 +14,36 @@ public enum PaneAction: String, CaseIterable, Codable, Hashable, Sendable, Ident
 
     public var title: String {
         switch self {
-        case .moveLeft: return "Move Left / Snap Left"
-        case .moveRight: return "Move Right / Snap Right"
+        case .moveLeft: return "Snap Left"
+        case .moveRight: return "Snap Right"
+        case .snapTop: return "Snap Top / Quarter"
+        case .snapBottom: return "Snap Bottom / Quarter"
         case .maximize: return "Maximize Window"
-        case .moveLeftMaximize: return "Move Left & Maximize"
-        case .moveRightMaximize: return "Move Right & Maximize"
+        case .moveLeftMaximize: return "Move to Left Display"
+        case .moveRightMaximize: return "Move to Right Display"
         }
     }
 
     public var menuDescription: String {
         switch self {
-        case .moveLeft: return "Move left, then ½ → ⅓ → ⅔"
-        case .moveRight: return "Move right, then ½ → ⅓ → ⅔"
-        case .maximize: return "Maximize"
-        case .moveLeftMaximize: return "Maximize on the left screen"
-        case .moveRightMaximize: return "Maximize on the right screen"
+        case .moveLeft: return "Snap left (½ → ⅓ → ⅔)"
+        case .moveRight: return "Snap right (½ → ⅓ → ⅔)"
+        case .snapTop: return "Snap top half / top quarter"
+        case .snapBottom: return "Snap bottom half / bottom quarter"
+        case .maximize: return "Maximize / restore"
+        case .moveLeftMaximize: return "Move to left display"
+        case .moveRightMaximize: return "Move to right display"
         }
     }
 }
 
 /// Platform-independent Carbon key code + modifier mask representation for global hotkeys.
 public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
-    // Carbon modifier flag bitmasks (matches Carbon.HIToolbox)
     public static let cmdMask = 256       // cmdKey
     public static let shiftMask = 512     // shiftKey
     public static let optionMask = 2048   // optionKey
     public static let controlMask = 4096  // controlKey
 
-    // Common Carbon virtual key codes
     public static let keyLeftArrow = 123
     public static let keyRightArrow = 124
     public static let keyDownArrow = 125
@@ -75,13 +79,15 @@ public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
 
     public static func defaultCombo(for action: PaneAction) -> KeyCombo {
         let move = cmdMask | optionMask
-        let moveMax = cmdMask | optionMask | controlMask
+        let cross = cmdMask | optionMask | controlMask
         switch action {
         case .moveLeft: return KeyCombo(keyCode: keyLeftArrow, modifiers: move)
         case .moveRight: return KeyCombo(keyCode: keyRightArrow, modifiers: move)
+        case .snapTop: return KeyCombo(keyCode: keyUpArrow, modifiers: move)
+        case .snapBottom: return KeyCombo(keyCode: keyDownArrow, modifiers: move)
         case .maximize: return KeyCombo(keyCode: keyF, modifiers: move)
-        case .moveLeftMaximize: return KeyCombo(keyCode: keyLeftArrow, modifiers: moveMax)
-        case .moveRightMaximize: return KeyCombo(keyCode: keyRightArrow, modifiers: moveMax)
+        case .moveLeftMaximize: return KeyCombo(keyCode: keyLeftArrow, modifiers: cross)
+        case .moveRightMaximize: return KeyCombo(keyCode: keyRightArrow, modifiers: cross)
         }
     }
 
@@ -193,15 +199,33 @@ public enum WidthCyclePreset: String, CaseIterable, Codable, Sendable, Identifia
 }
 
 public enum MultiMonitorCrossingMode: String, CaseIterable, Codable, Sendable, Identifiable {
-    case moveScreenFirst
+    case currentScreenOnly
     case snapEdgeFirst
+    case moveScreenFirst
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .moveScreenFirst: return "Move to next display first"
+        case .currentScreenOnly: return "Snap & cycle on current display (⌃⌥⌘←/→ crosses)"
         case .snapEdgeFirst: return "Snap to screen edge before crossing"
+        case .moveScreenFirst: return "Move to next display first"
+        }
+    }
+}
+
+public enum FuseDragModifier: String, CaseIterable, Codable, Sendable, Identifiable {
+    case shift
+    case option
+    case control
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .shift: return "⇧ Shift"
+        case .option: return "⌥ Option"
+        case .control: return "⌃ Control"
         }
     }
 }
@@ -212,13 +236,17 @@ public struct PaneShiftSettings: Codable, Equatable, Sendable {
     public var widthCycle: WidthCyclePreset
     public var crossingMode: MultiMonitorCrossingMode
     public var preserveSnapAcrossDisplays: Bool
+    public var maximizeOnCrossDisplay: Bool
     public var applyGapToMaximize: Bool
     public var maximizeRestoresPreviousFrame: Bool
     public var playBeepOnUnavailableMove: Bool
     public var showMenuBarIcon: Bool
+    public var magneticSnapEnabled: Bool
+    public var fuseDragModifier: FuseDragModifier
 
     public static let minWindowGap = 0
     public static let maxWindowGap = 16
+    public static let defaultStorageKey = "local.alexwait.PaneShift.settings.v2"
 
     public static var defaults: PaneShiftSettings {
         var map: [PaneAction: KeyCombo] = [:]
@@ -229,12 +257,15 @@ public struct PaneShiftSettings: Codable, Equatable, Sendable {
             shortcuts: map,
             windowGap: 0,
             widthCycle: .halfThirdTwoThirds,
-            crossingMode: .moveScreenFirst,
+            crossingMode: .currentScreenOnly,
             preserveSnapAcrossDisplays: true,
+            maximizeOnCrossDisplay: false,
             applyGapToMaximize: true,
             maximizeRestoresPreviousFrame: true,
             playBeepOnUnavailableMove: true,
-            showMenuBarIcon: true
+            showMenuBarIcon: true,
+            magneticSnapEnabled: true,
+            fuseDragModifier: .shift
         )
     }
 
@@ -244,20 +275,26 @@ public struct PaneShiftSettings: Codable, Equatable, Sendable {
         widthCycle: WidthCyclePreset,
         crossingMode: MultiMonitorCrossingMode,
         preserveSnapAcrossDisplays: Bool,
+        maximizeOnCrossDisplay: Bool = false,
         applyGapToMaximize: Bool,
         maximizeRestoresPreviousFrame: Bool,
         playBeepOnUnavailableMove: Bool,
-        showMenuBarIcon: Bool
+        showMenuBarIcon: Bool,
+        magneticSnapEnabled: Bool = true,
+        fuseDragModifier: FuseDragModifier = .shift
     ) {
         self.shortcuts = shortcuts
         self.windowGap = min(max(windowGap, Self.minWindowGap), Self.maxWindowGap)
         self.widthCycle = widthCycle
         self.crossingMode = crossingMode
         self.preserveSnapAcrossDisplays = preserveSnapAcrossDisplays
+        self.maximizeOnCrossDisplay = maximizeOnCrossDisplay
         self.applyGapToMaximize = applyGapToMaximize
         self.maximizeRestoresPreviousFrame = maximizeRestoresPreviousFrame
         self.playBeepOnUnavailableMove = playBeepOnUnavailableMove
         self.showMenuBarIcon = showMenuBarIcon
+        self.magneticSnapEnabled = magneticSnapEnabled
+        self.fuseDragModifier = fuseDragModifier
     }
 
     public func combo(for action: PaneAction) -> KeyCombo? {
@@ -274,7 +311,7 @@ public struct PaneShiftSettings: Codable, Equatable, Sendable {
         return nil
     }
 
-    public static func load(from defaults: UserDefaults, key: String = "local.alexwait.PaneShift.settings.v1") -> PaneShiftSettings {
+    public static func load(from defaults: UserDefaults, key: String = PaneShiftSettings.defaultStorageKey) -> PaneShiftSettings {
         guard let data = defaults.data(forKey: key),
               let decoded = try? JSONDecoder().decode(PaneShiftSettings.self, from: data)
         else {
@@ -283,7 +320,7 @@ public struct PaneShiftSettings: Codable, Equatable, Sendable {
         return decoded
     }
 
-    public func save(to defaults: UserDefaults, key: String = "local.alexwait.PaneShift.settings.v1") {
+    public func save(to defaults: UserDefaults, key: String = PaneShiftSettings.defaultStorageKey) {
         if let data = try? JSONEncoder().encode(self) {
             defaults.set(data, forKey: key)
         }

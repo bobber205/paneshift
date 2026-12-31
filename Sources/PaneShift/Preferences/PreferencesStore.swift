@@ -51,7 +51,7 @@ final class PreferencesStore: ObservableObject {
     init(
         mover: WindowMover,
         userDefaults: UserDefaults = .standard,
-        storageKey: String = "local.alexwait.PaneShift.settings.v1"
+        storageKey: String = PaneShiftSettings.defaultStorageKey
     ) {
         self.mover = mover
         self.userDefaults = userDefaults
@@ -152,6 +152,7 @@ final class PreferencesStore: ObservableObject {
             fractions: s.widthCycle.fractions,
             crossingMode: s.crossingMode,
             preserveSnapAcrossDisplays: s.preserveSnapAcrossDisplays,
+            maximizeOnCrossDisplay: s.maximizeOnCrossDisplay,
             applyGapToMaximize: s.applyGapToMaximize
         )
     }
@@ -211,6 +212,26 @@ final class PreferencesStore: ObservableObject {
                 lastSnap: demoActiveSnap,
                 options: options
             )
+        case .snapTop:
+            demoIsMaximized = false
+            demoPreMaximizeFrame = nil
+            placement = Layout.placeVertical(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                edge: .top,
+                lastSnap: demoActiveSnap,
+                options: options
+            )
+        case .snapBottom:
+            demoIsMaximized = false
+            demoPreMaximizeFrame = nil
+            placement = Layout.placeVertical(
+                window: demoWindowFrame,
+                screens: demoScreens,
+                edge: .bottom,
+                lastSnap: demoActiveSnap,
+                options: options
+            )
         case .maximize:
             if let maxPlacement = Layout.maximize(
                 window: demoWindowFrame,
@@ -235,22 +256,24 @@ final class PreferencesStore: ObservableObject {
             }
         case .moveLeftMaximize:
             demoPreMaximizeFrame = nil
-            demoIsMaximized = true
-            placement = Layout.maximize(
+            placement = Layout.moveDisplay(
                 window: demoWindowFrame,
                 screens: demoScreens,
                 direction: .left,
+                lastSnap: demoActiveSnap,
                 options: options
             )
+            demoIsMaximized = options.maximizeOnCrossDisplay || demoIsMaximized
         case .moveRightMaximize:
             demoPreMaximizeFrame = nil
-            demoIsMaximized = true
-            placement = Layout.maximize(
+            placement = Layout.moveDisplay(
                 window: demoWindowFrame,
                 screens: demoScreens,
                 direction: .right,
+                lastSnap: demoActiveSnap,
                 options: options
             )
+            demoIsMaximized = options.maximizeOnCrossDisplay || demoIsMaximized
         }
 
         guard let placement else { return }

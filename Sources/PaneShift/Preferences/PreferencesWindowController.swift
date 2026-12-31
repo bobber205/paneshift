@@ -12,7 +12,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         window.title = "PaneShift Preferences"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 680, height: 530))
+        window.setContentSize(NSSize(width: 680, height: 590))
         window.center()
         window.setFrameAutosaveName("PaneShiftPreferencesWindow")
 

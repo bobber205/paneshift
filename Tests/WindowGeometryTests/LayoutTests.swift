@@ -201,3 +201,53 @@ private let rightHalf = Snap(side: .right, fractionIndex: 0)
     #expect(moved.snap == nil)
     #expect(moved.frame == CGRect(x: 1920, y: 25, width: 864, height: 1050))
 }
+
+@Test func currentScreenOnlySnapsAndCyclesInnerScreenEdges() {
+    let opts = LayoutOptions(crossingMode: .currentScreenOnly)
+    let start = CGRect(x: 300, y: 200, width: 900, height: 600)
+
+    // ⌥⌘→ on Screen 1 snaps to Screen 1 Right ½ (does NOT jump to Screen 2)
+    let step1 = Layout.place(window: start, screens: both, direction: .right, options: opts)!
+    #expect(step1.snap == rightHalf)
+    #expect(step1.frame == Layout.snapped(to: left, rightHalf, options: opts))
+
+    // 2nd ⌥⌘→ cycles to Screen 1 Right ⅓
+    let step2 = Layout.place(window: step1.frame, screens: both, direction: .right, lastSnap: step1.snap, options: opts)!
+    #expect(step2.snap == Snap(side: .right, fractionIndex: 1))
+    #expect(step2.frame.maxX == left.maxX)
+
+    // 3rd ⌥⌘→ cycles to Screen 1 Right ⅔
+    let step3 = Layout.place(window: step2.frame, screens: both, direction: .right, lastSnap: step2.snap, options: opts)!
+    #expect(step3.snap == Snap(side: .right, fractionIndex: 2))
+    #expect(step3.frame.maxX == left.maxX)
+}
+
+@Test func moveDisplayPreservesSnapAndMaximizedState() {
+    let opts = LayoutOptions(crossingMode: .currentScreenOnly, preserveSnapAcrossDisplays: true)
+    let rightThird = Snap(side: .right, fractionIndex: 1)
+    let start = Layout.snapped(to: left, rightThird, options: opts)
+
+    let crossed = Layout.moveDisplay(window: start, screens: both, direction: .right, lastSnap: rightThird, options: opts)!
+    #expect(crossed.snap == rightThird)
+    #expect(crossed.frame == Layout.snapped(to: right, rightThird, options: opts))
+
+    let maxStart = Layout.maximizedFrame(for: left, options: opts)
+    let crossedMax = Layout.moveDisplay(window: maxStart, screens: both, direction: .right, options: opts)!
+    #expect(crossedMax.frame == Layout.maximizedFrame(for: right, options: opts))
+}
+
+@Test func placeVerticalComposesQuartersFromHorizontalSnap() {
+    let opts = LayoutOptions(gap: 8, crossingMode: .currentScreenOnly)
+    let rightHalfFrame = Layout.snapped(to: left, rightHalf, options: opts)
+
+    let topRight = Layout.placeVertical(window: rightHalfFrame, screens: both, edge: .top, lastSnap: rightHalf, options: opts)!
+    #expect(topRight.snap == Snap(side: .right, fractionIndex: 0, vertical: .top))
+    #expect(topRight.frame.minX == rightHalfFrame.minX)
+    #expect(topRight.frame.width == rightHalfFrame.width)
+    #expect(topRight.frame.minY == left.minY + 8)
+
+    let bottomRight = Layout.placeVertical(window: topRight.frame, screens: both, edge: .bottom, lastSnap: topRight.snap, options: opts)!
+    #expect(bottomRight.snap == Snap(side: .right, fractionIndex: 0, vertical: .bottom))
+    #expect(bottomRight.frame.minY == topRight.frame.maxY + 8)
+    #expect(bottomRight.frame.maxY == left.maxY - 8)
+}

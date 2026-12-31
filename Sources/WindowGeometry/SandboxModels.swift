@@ -41,19 +41,36 @@ public enum FullScreenDetector {
 }
 
 /// JSON payload passed as input to the bundled 'PaneShift Move' helper shortcut.
+/// Includes optional pre-move source bounds (`ox`, `oy`, `ow`, `oh`) so Shortcuts can
+/// disambiguate multi-window apps and skip floating `layer = 3` overlays.
 public struct ShortcutMovePayload: Codable, Equatable, Sendable {
     public let app: String
     public let x: Int
     public let y: Int
     public let w: Int
     public let h: Int
+    public let ox: Int?
+    public let oy: Int?
+    public let ow: Int?
+    public let oh: Int?
 
-    public init(app: String, frame: CGRect) {
+    public init(app: String, frame: CGRect, sourceFrame: CGRect? = nil) {
         self.app = app
         self.x = Int(frame.minX.rounded())
         self.y = Int(frame.minY.rounded())
         self.w = max(1, Int(frame.size.width.rounded()))
         self.h = max(1, Int(frame.size.height.rounded()))
+        if let src = sourceFrame {
+            self.ox = Int(src.minX.rounded())
+            self.oy = Int(src.minY.rounded())
+            self.ow = max(1, Int(src.size.width.rounded()))
+            self.oh = max(1, Int(src.size.height.rounded()))
+        } else {
+            self.ox = nil
+            self.oy = nil
+            self.ow = nil
+            self.oh = nil
+        }
     }
 
     public func jsonString() throws -> String {

@@ -41,6 +41,92 @@ enum WindowInspector {
         screenMetrics().map(\.visibleFrame)
     }
 
+    private static let ignoredOwners: Set<String> = [
+        "Window Server",
+        "WindowManager",
+        "Dock",
+        "SystemUIServer",
+        "Control Center",
+        "ControlCenter",
+        "Notification Center",
+        "NotificationCenter",
+        "Wallpaper",
+        "Spotlight",
+        "loginwindow",
+        "PaneShift",
+    ]
+
+    /// Lists all visible standard layer-0 windows ordered front-to-back in Quartz top-left coordinates.
+    static func observedWindows(
+        excludingPID: pid_t = ProcessInfo.processInfo.processIdentifier,
+        screens: [ScreenMetrics] = screenMetrics()
+    ) -> [ObservedWindow] {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let rawList = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
+            return []
+        }
+
+        var result: [ObservedWindow] = []
+        result.reserveCapacity(24)
+
+        for info in rawList {
+            guard let pid = info[kCGWindowOwnerPID as String] as? Int32,
+                  pid != excludingPID
+            else { continue }
+
+            let layer = (info[kCGWindowLayer as String] as? Int) ?? -1
+            guard layer == 0 else { continue }
+
+            let alpha = (info[kCGWindowAlpha as String] as? Double) ?? 1.0
+            guard alpha > 0.01 else { continue }
+
+            guard let ownerName = info[kCGWindowOwnerName as String] as? String,
+                  !ownerName.isEmpty,
+                  !ignoredOwners.contains(ownerName)
+            else { continue }
+
+            var rect = CGRect.zero
+            guard let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  CGRectMakeWithDictionaryRepresentation(boundsDict, &rect),
+                  rect.width >= 100,
+                  rect.height >= 100
+            else { continue }
+
+            if FullScreenDetector.isFullScreen(frame: rect, screens: screens) {
+                continue
+            }
+
+            let number = (info[kCGWindowNumber as String] as? Int) ?? 0
+            guard number > 0 else { continue }
+
+            result.append(ObservedWindow(
+                windowNumber: number,
+                pid: pid,
+                ownerName: ownerName,
+                frame: rect
+            ))
+        }
+        return result
+    }
+
+    /// Converts AppKit global mouse location (bottom-left origin) to Quartz top-left coordinates.
+    static func quartzMouseLocation() -> CGPoint {
+        let loc = NSEvent.mouseLocation
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        return CGPoint(x: loc.x, y: primaryHeight - loc.y)
+    }
+
+    /// Converts a Quartz top-left rect to AppKit bottom-left screen coordinates.
+    static func appKitRect(fromQuartz rect: CGRect) -> CGRect {
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        return CGRect(
+            x: rect.minX,
+            y: primaryHeight - rect.maxY,
+            width: rect.width,
+            height: rect.height
+        )
+    }
+
     /// Returns the frontmost standard window of the active application (ignoring PaneShift itself).
     static func frontmostWindow(
         excludingPID: pid_t = ProcessInfo.processInfo.processIdentifier

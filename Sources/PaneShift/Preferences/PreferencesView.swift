@@ -75,7 +75,7 @@ struct PreferencesView: View {
             Divider()
             bottomStatusStrip
         }
-        .frame(width: 680, height: 530)
+        .frame(width: 680, height: 590)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             store.refreshSystemStatus()
@@ -208,38 +208,40 @@ private struct ShortcutsTabView: View {
     @Binding var hoveredAction: PaneAction?
 
     var body: some View {
-        VStack(spacing: 14) {
-            DualMonitorHeroBanner(store: store)
+        ScrollView {
+            VStack(spacing: 14) {
+                DualMonitorHeroBanner(store: store)
 
-            InsetGroupCard {
-                ForEach(Array(PaneAction.allCases.enumerated()), id: \.element.id) { index, action in
-                    ShortcutRow(
-                        action: action,
-                        combo: store.settings.combo(for: action),
-                        isRecording: store.recordingAction == action,
-                        errorMessage: store.inlineError(for: action),
-                        isHovered: hoveredAction == action,
-                        onToggleRecord: {
-                            store.toggleRecording(for: action)
-                        },
-                        onClear: {
-                            store.stopRecording()
-                            _ = store.setShortcut(nil, for: action)
+                InsetGroupCard {
+                    ForEach(Array(PaneAction.allCases.enumerated()), id: \.element.id) { index, action in
+                        ShortcutRow(
+                            action: action,
+                            combo: store.settings.combo(for: action),
+                            isRecording: store.recordingAction == action,
+                            errorMessage: store.inlineError(for: action),
+                            isHovered: hoveredAction == action,
+                            onToggleRecord: {
+                                store.toggleRecording(for: action)
+                            },
+                            onClear: {
+                                store.stopRecording()
+                                _ = store.setShortcut(nil, for: action)
+                            }
+                        )
+                        .onHover { inside in
+                            hoveredAction = inside ? action : (hoveredAction == action ? nil : hoveredAction)
                         }
-                    )
-                    .onHover { inside in
-                        hoveredAction = inside ? action : (hoveredAction == action ? nil : hoveredAction)
-                    }
 
-                    if index < PaneAction.allCases.count - 1 {
-                        Divider()
-                            .padding(.leading, 14)
+                        if index < PaneAction.allCases.count - 1 {
+                            Divider()
+                                .padding(.leading, 14)
+                        }
                     }
                 }
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
         .onDisappear {
             store.stopRecording()
         }
@@ -630,7 +632,7 @@ private struct BehaviorTabView: View {
                             }
                         }
                         .labelsHidden()
-                        .frame(width: 220)
+                        .frame(width: 260)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
@@ -639,9 +641,48 @@ private struct BehaviorTabView: View {
 
                     behaviorToggleRow(
                         title: "Preserve snap width across displays",
-                        subtitle: "Keep a snapped window's half or third fraction when moving to another monitor",
+                        subtitle: "Keep a snapped window's half, third, or quarter when moving to another monitor",
                         isOn: $store.settings.preserveSnapAcrossDisplays
                     )
+
+                    Divider().padding(.leading, 14)
+
+                    behaviorToggleRow(
+                        title: "Always maximize when moving across displays",
+                        subtitle: "Make ⌃⌥⌘←/→ fill the destination display instead of keeping current size",
+                        isOn: $store.settings.maximizeOnCrossDisplay
+                    )
+                }
+
+                InsetGroupCard {
+                    behaviorToggleRow(
+                        title: "Magnetic Drag-to-Snap Overlay",
+                        subtitle: "Hold the modifier below while dragging to snap flush beside a visible window with a golden metaball bridge",
+                        isOn: $store.settings.magneticSnapEnabled
+                    )
+
+                    Divider().padding(.leading, 14)
+
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Drag-to-Snap Modifier Key")
+                                .font(.system(size: 13))
+                            Text("Plain dragging stays 100% native macOS; hold this key while dragging to magnetically snap")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Picker("", selection: $store.settings.fuseDragModifier) {
+                            ForEach(FuseDragModifier.allCases) { mod in
+                                Text(mod.title).tag(mod)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 130)
+                        .disabled(!store.settings.magneticSnapEnabled)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
                 }
 
                 InsetGroupCard {

@@ -27,6 +27,22 @@ import Testing
     #expect(payload.h == 1)
 }
 
+@Test func shortcutPayloadEncodesOptionalSourceBounds() throws {
+    let payload = ShortcutMovePayload(
+        app: "ChatGPT",
+        frame: CGRect(x: 960, y: 30, width: 960, height: 975),
+        sourceFrame: CGRect(x: 0, y: 30, width: 1920, height: 975)
+    )
+    #expect(payload.ox == 0)
+    #expect(payload.oy == 30)
+    #expect(payload.ow == 1920)
+    #expect(payload.oh == 975)
+
+    let json = try payload.jsonString()
+    let decoded = try JSONDecoder().decode(ShortcutMovePayload.self, from: Data(json.utf8))
+    #expect(decoded == payload)
+}
+
 @Test func fullScreenDetectorDistinguishesMaximizedFromNativeFullScreen() {
     let primary = ScreenMetrics(
         fullFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080),

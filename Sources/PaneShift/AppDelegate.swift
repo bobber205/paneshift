@@ -7,6 +7,7 @@ import WindowGeometry
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotKeys = HotKeys()
     private let mover = WindowMover()
+    private lazy var magneticSnap = MagneticSnapController(mover: mover)
     private lazy var preferencesStore = PreferencesStore(mover: mover)
     private lazy var preferencesWindowController = PreferencesWindowController(store: preferencesStore)
 
@@ -22,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         preferencesStore.onSettingsChanged = { [weak self] updated in
             guard let self else { return }
             self.mover.updateSettings(updated)
+            self.magneticSnap.updateSettings(updated)
             self.applyMenuBarVisibility(updated.showMenuBarIcon)
             if self.preferencesStore.recordingAction == nil {
                 self.reregisterHotKeys(using: updated)
@@ -41,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         installStatusItem()
         let initialSettings = preferencesStore.settings
         mover.updateSettings(initialSettings)
+        magneticSnap.start(settings: initialSettings)
         reregisterHotKeys(using: initialSettings)
         updateShortcutMenuLabels(using: initialSettings)
         applyMenuBarVisibility(initialSettings.showMenuBarIcon)
@@ -66,9 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             switch action {
             case .moveLeft: self.mover.move(.left)
             case .moveRight: self.mover.move(.right)
+            case .snapTop: self.mover.snapVertical(.top)
+            case .snapBottom: self.mover.snapVertical(.bottom)
             case .maximize: self.mover.maximize()
-            case .moveLeftMaximize: self.mover.maximize(.left)
-            case .moveRightMaximize: self.mover.maximize(.right)
+            case .moveLeftMaximize: self.mover.moveDisplay(.left)
+            case .moveRightMaximize: self.mover.moveDisplay(.right)
             }
         }
         preferencesStore.registrationErrors = errors
@@ -127,8 +132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let prefix = settings.combo(for: action)?.compactLabel ?? "Not set"
             let desc: String
             switch action {
-            case .moveLeft: desc = "Move left, then \(cycle)"
-            case .moveRight: desc = "Move right, then \(cycle)"
+            case .moveLeft: desc = "Snap left (\(cycle))"
+            case .moveRight: desc = "Snap right (\(cycle))"
             default: desc = action.menuDescription
             }
             shortcutSummaryItems[action]?.title = "\(prefix)   \(desc)"
